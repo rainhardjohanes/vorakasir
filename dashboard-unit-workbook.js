@@ -15,16 +15,35 @@ function scoped(data) {
       data.products.some(p => p.outlet_id !== data.outletId) || !data.inventorySetup.multi_unit_enabled) fail('Katalog satuan dari outlet ini belum tersedia.');
 }
 const revisions = context => [context.item.version, context.catalog.catalog_version || 0, context.product.updated_at || ''];
-export async function createUnitWorkbook(data, mode) {
+function eligibleProducts(data) {
+  return data.products.filter(product => unitEditorAllowed(data, data.outletId, product.id));
+}
+export function unitWorkbookParts(data) {
+  scoped(data);
+  const count = eligibleProducts(data).length;
+  return Array.from({length:Math.ceil(count / maxRows)}, (_, index) => ({
+    number:index + 1, first:index * maxRows + 1, last:Math.min((index + 1) * maxRows, count),
+  }));
+}
+export async function createUnitWorkbook(data, mode, part) {
   scoped(data);
   if (!['tambah','ubah'].includes(mode)) fail('Jenis template satuan tidak sesuai.');
+  let products = [];
+  if (mode === 'ubah') {
+    const eligible = eligibleProducts(data);
+    const count = Math.ceil(eligible.length / maxRows);
+    if (!count) fail('Belum ada produk yang dapat diubah melalui template satuan.');
+    if (part === undefined && count > 1) fail('Pilih bagian katalog yang ingin diunduh.');
+    const number = part === undefined ? 1 : part;
+    if (!Number.isInteger(number) || number < 1 || number > count) fail('Bagian katalog tidak tersedia.');
+    products = eligible.slice((number - 1) * maxRows, number * maxRows);
+  }
   const { Workbook } = await import('./dashboard-vendor-excel-workbook.js');
   const workbook = new Workbook(), sheet = workbook.addWorksheet('Satuan VORA');
   sheet.columns = fields.map((label, i) => ({width: i === 0 ? 35 : label.startsWith('Isi') ? 24 : 19,
     style:{numFmt:label.startsWith('SKU') || label.startsWith('Kode') ? '@' : 'General'}}));
   sheet.addRows([['VORA_UNIT_XLSX_1',mode],['Outlet',data.outletId],['Konfigurasi satuan',data.inventorySetup.config_version], fields]);
-  if (mode === 'ubah') for (const product of data.products) {
-    if (!unitEditorAllowed(data,data.outletId,product.id)) continue;
+  for (const product of products) {
     const context = unitEditorContext(data,product,{readOnlyIndex:true}), row = [product.name];
     let previous = '1.000000';
     for (const tier of unitEditorRows(context)) {

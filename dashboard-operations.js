@@ -1,6 +1,6 @@
 import { loadOperations, saveProduct, deleteProduct, addCategory, saveStaff, deleteStaff, patchSettings, savePayment, uploadLogo, PAYMENT_TYPES, newId, prepareImportRows, runImport, hasSpecialPricing, hasCommissionPilot } from '/dashboard-operations-data.js';
 import { outletDisplayName } from '/dashboard-data.js';
-import { createProductWorkbook, readProductWorkbook } from '/dashboard-product-workbook.js';
+import { createProductWorkbook, productWorkbookParts, readProductWorkbook } from '/dashboard-product-workbook.js';
 import { specialPricingShell, mountSpecialPricing } from '/dashboard-special-pricing.js';
 import { commissionShell, mountCommissions } from '/dashboard-commissions.js';
 import { negotiationConfig, minimumNegotiatedPrice } from '/dashboard-lib-productNegotiation.js';
@@ -191,10 +191,13 @@ export function bindOperations(container,api){
     const original=trigger.innerHTML;trigger.disabled=true;trigger.setAttribute('aria-busy','true');trigger.innerHTML='<span class="ops-loading-spinner"></span>Menyiapkan Excel…';
     try{
       guard();if(scope!==outletId)throw new Error('Data outlet belum siap. Muat ulang halaman produk.');
-      const bytes=await createProductWorkbook({mode,outlet:{...api.outlet},products:api.data.products.map(p=>({...p})),categories:api.data.categories.map(c=>({...c}))});
+      const selector=mode==='update'?panel?.querySelector('[data-product-part]'):null;
+      const part=selector?Number(selector.value):undefined;
+      const bytes=await createProductWorkbook({mode,part,outlet:{...api.outlet},products:api.data.products.map(p=>({...p})),categories:api.data.categories.map(c=>({...c}))});
       if(!active())return;
       const prefix={add:'template-tambah-produk',update:'template-ubah-produk',export:'ekspor-produk'}[mode];
-      readyWorkbook(bytes,`${prefix}-vora-${new Date().toISOString().slice(0,10)}.xlsx`,panel,signal,active);
+      const suffix=selector?`-bagian-${part}-dari-${selector.options.length}`:'';
+      readyWorkbook(bytes,`${prefix}-vora-${new Date().toISOString().slice(0,10)}${suffix}.xlsx`,panel,signal,active);
     }catch(error){if(active()){if(panel)inlineError(panel,error);else toast(error?.message||'File Excel belum berhasil disiapkan. Coba lagi.');}}
     finally{trigger.disabled=false;trigger.removeAttribute('aria-busy');trigger.innerHTML=original;}
   }
@@ -233,8 +236,19 @@ export function bindOperations(container,api){
         close:()=>{modalController.abort();api.closeModal();},download:readyWorkbook,openProduct:unitProductModal});
     }catch(error){if(current()&&attempt===importAttempt)toast(error.message);}
   }
+  function updateTemplateControl() {
+    const count=api.data.products.filter(p=>!p.deleted_at).length;
+    const parts=productWorkbookParts(count);
+    const label=parts.length>1
+      ? '<label>Bagian katalog <select data-product-part>'+parts.map(part=>
+        '<option value="'+part.number+'">Bagian '+part.number+' dari '+parts.length+' · Produk '+part.first+'–'+part.last+'</option>'
+      ).join('')+'</select></label>'
+      : '<span>'+count+' produk outlet '+escape(api.outlet.name)+'</span>';
+    return '<div class="ops-import-template">'+label+
+      '<button type="button" class="ops-text-button" data-ops="template-update">'+(parts.length>1?'Unduh bagian terpilih (.xlsx)':'Unduh template ubah (.xlsx)')+'</button></div>';
+  }
   function importOptions(){
-    const panel=modal({title:'Impor produk',description:'Gunakan template Excel sesuai kebutuhan, lalu periksa hasil impor sebelum menyimpan.',content:`<div class="ops-import-choices"><button class="ops-import-choice" data-ops="import-add"><span class="ops-metric-icon">${icon('plus')}</span><span><strong>Tambah produk massal</strong><small>Template dengan satu produk contoh untuk diubah atau dihapus sebelum impor.</small></span>${icon('chevron')}</button><button class="ops-import-choice" data-ops="import-update"><span class="ops-metric-icon blue">${icon('sync')}</span><span><strong>Ubah produk massal</strong><small>Template berisi seluruh produk outlet ini. Cocokkan berdasarkan ID produk; saldo stok dipertahankan.</small></span>${icon('chevron')}</button></div><div class="ops-import-template"><span>Untuk menambahkan produk baru</span><button type="button" class="ops-text-button" data-ops="template-add">Unduh template tambah (.xlsx)</button></div><div class="ops-import-template"><span>${api.data.products.length} produk outlet ${escape(api.outlet.name)}</span><button type="button" class="ops-text-button" data-ops="template-update">Unduh template ubah (.xlsx)</button></div><p class="ops-footnote">Excel maksimal 5 MB dan 500 produk per impor. Gunakan kategori yang ada atau ketik nama kategori baru. Kategori baru dibuat pada outlet terpilih saat Simpan. Gunakan Y atau T untuk kolom pilihan. Hanya file Excel (.xlsx) yang dapat diimpor.</p><p class="ops-inline-error" data-ops-form-error hidden role="alert"></p>`,footer:button('Batal','modal-close')});
+    const panel=modal({title:'Impor produk',description:'Gunakan template Excel sesuai kebutuhan, lalu periksa hasil impor sebelum menyimpan.',content:`<div class="ops-import-choices"><button class="ops-import-choice" data-ops="import-add"><span class="ops-metric-icon">${icon('plus')}</span><span><strong>Tambah produk massal</strong><small>Template dengan satu produk contoh untuk diubah atau dihapus sebelum impor.</small></span>${icon('chevron')}</button><button class="ops-import-choice" data-ops="import-update"><span class="ops-metric-icon blue">${icon('sync')}</span><span><strong>Ubah produk massal</strong><small>Perbarui produk outlet berdasarkan ID produk. Saldo stok dipertahankan.</small></span>${icon('chevron')}</button></div><div class="ops-import-template"><span>Untuk menambahkan produk baru</span><button type="button" class="ops-text-button" data-ops="template-add">Unduh template tambah (.xlsx)</button></div>${updateTemplateControl()}<p class="ops-footnote">Excel maksimal 5 MB dan 500 produk per impor. Gunakan kategori yang ada atau ketik nama kategori baru. Kategori baru dibuat pada outlet terpilih saat Simpan. Gunakan Y atau T untuk kolom pilihan. Hanya file Excel (.xlsx) yang dapat diimpor.</p><p class="ops-inline-error" data-ops-form-error hidden role="alert"></p>`,footer:button('Batal','modal-close')});
     on(panel,'click',event=>{
       closeAction(event);const trigger=event.target.closest('[data-ops]'),action=trigger?.dataset.ops;
       if(action==='template-add'||action==='template-update')void downloadWorkbook(action==='template-add'?'add':'update',trigger,panel);
@@ -243,7 +257,7 @@ export function bindOperations(container,api){
   }
   function importFile(mode){
     let entries;const update=mode==='update';
-    const panel=modal({title:update?'Ubah produk massal':'Tambah produk massal',description:'File diperiksa pada perangkat ini sebelum ada data yang disimpan.',content:`<div class="ops-upload-zone"><span>${icon('up')}</span><h3>Pilih file Excel produk</h3><p>${update?'Unduh template berisi seluruh produk outlet, lalu ubah data yang diperlukan. Jangan mengubah ID produk. Kolom kosong mempertahankan nilai sekarang; saldo stok tidak diubah.':'Ganti atau hapus produk contoh di baris 5, lalu isi produk Anda. Pilih kategori yang ada atau ketik nama kategori baru.'}</p><label class="btn btn-primary ops-file-button">Pilih file (.xlsx)<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-ops-import-file></label><small>Maksimal 500 produk · File Excel maksimal 5 MB</small></div><div class="ops-import-template"><span>${update?'Berisi seluruh produk, termasuk yang tidak sedang ditampilkan oleh filter.':'Satu produk contoh, petunjuk, dan daftar kategori outlet. Ganti nama dan SKU contoh sebelum impor.'}</span><button type="button" class="ops-text-button" data-ops="template-${mode}">Unduh template ${update?'ubah':'tambah'} (.xlsx)</button></div>${update&&api.data.products.length>500?'<p class="ops-note">Seluruh produk tetap diunduh. Jika mengubah lebih dari 500 produk, buat beberapa salinan file dan sisakan maksimal 500 baris produk pada setiap file, dengan sheet lainnya tetap utuh.</p>':''}<div data-ops-import-review aria-live="polite"></div><p class="ops-inline-error" data-ops-form-error hidden role="alert"></p>`,footer:button('Batal','modal-close')+'<button class="btn btn-primary" data-ops="commit-import" disabled>Simpan produk</button>'});
+    const panel=modal({title:update?'Ubah produk massal':'Tambah produk massal',description:'File diperiksa pada perangkat ini sebelum ada data yang disimpan.',content:`<div class="ops-upload-zone"><span>${icon('up')}</span><h3>Pilih file Excel produk</h3><p>${update?'Unduh template ubah, lalu isi perubahan yang diperlukan. Pertahankan ID produk. Kolom kosong mempertahankan nilai sekarang dan saldo stok tetap.':'Ganti atau hapus produk contoh di baris 5, lalu isi produk Anda. Pilih kategori yang ada atau ketik nama kategori baru.'}</p><label class="btn btn-primary ops-file-button">Pilih file (.xlsx)<input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" data-ops-import-file></label><small>Maksimal 500 produk · File Excel maksimal 5 MB</small></div>${update?updateTemplateControl():'<div class="ops-import-template"><span>Satu produk contoh, petunjuk, dan daftar kategori outlet. Ganti nama dan SKU contoh sebelum impor.</span><button type="button" class="ops-text-button" data-ops="template-add">Unduh template tambah (.xlsx)</button></div>'}<div data-ops-import-review aria-live="polite"></div><p class="ops-inline-error" data-ops-form-error hidden role="alert"></p>`,footer:button('Batal','modal-close')+'<button class="btn btn-primary" data-ops="commit-import" disabled>Simpan produk</button>'});
     const modalSignal=modalController.signal,outletId=api.outlet.id;
     const active=attempt=>current()&&panel.isConnected&&!modalSignal.aborted&&attempt===importAttempt&&api.outlet.id===outletId&&api.data.outletId===outletId;
     on(panel,'change',async event=>{

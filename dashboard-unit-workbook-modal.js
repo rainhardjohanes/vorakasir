@@ -1,4 +1,4 @@
-import { createUnitWorkbook, numberText, previewUnitWorkbook } from './dashboard-unit-workbook.js';
+import { createUnitWorkbook, numberText, previewUnitWorkbook, unitWorkbookParts } from './dashboard-unit-workbook.js';
 
 const html = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money = n => 'Rp '+Number(n).toLocaleString('id-ID');
@@ -16,8 +16,15 @@ function resultView(result,page) {
   return '<p><strong>'+records.length+' produk lolos pemeriksaan data satuan.</strong> '+issues.length+' baris perlu diperbaiki.</p>'+summary+problems+(records.length?'<div class="ops-table-wrap"><table class="ops-table"><thead><tr><th>Produk</th><th>Jumlah dasar dan harga jual</th><th></th></tr></thead><tbody>'+list+'</tbody></table></div>':'')+pager;
 }
 export function openUnitWorkbookModal({data, modal, signal, current, close, download, openProduct}) {
+  const parts = unitWorkbookParts(data);
+  const partSelect = parts.length > 1
+    ? '<label>Bagian katalog <select data-unit-part>'+parts.map(part =>
+      '<option value="'+part.number+'">Bagian '+part.number+' dari '+parts.length+' · Produk '+part.first+'–'+part.last+'</option>'
+    ).join('')+'</select></label>'
+    : '';
   const panel=modal({title:'Excel multi satuan',description:'Periksa konversi dan harga jual hingga lima tingkat.',
-    content:'<div class="ops-import-template"><button type="button" class="ops-text-button" data-unit-template="tambah">Template rencana produk baru</button><button type="button" class="ops-text-button" data-unit-template="ubah">Template satuan produk outlet</button></div>'+
+    content:'<div class="ops-import-template"><button type="button" class="ops-text-button" data-unit-template="tambah">Template rencana produk baru</button>'+partSelect+
+      '<button type="button" class="ops-text-button" data-unit-template="ubah"'+(parts.length?'':' disabled')+'>'+(parts.length>1?'Unduh bagian terpilih':'Template satuan produk outlet')+'</button></div>'+
       '<p>Template VORA untuk produk outlet dapat ditinjau dan disimpan satu produk per tindakan melalui editor satuan. File tambah dan file Majoo digunakan untuk pratinjau migrasi.</p>'+
       '<label class="btn btn-primary ops-file-button">Periksa file Excel<input type="file" accept=".xlsx" data-unit-file></label><div role="status" aria-live="polite" data-unit-result></div>',
     footer:'<button type="button" class="btn btn-secondary" data-unit-close>Tutup</button>'});
@@ -43,8 +50,11 @@ export function openUnitWorkbookModal({data, modal, signal, current, close, down
     }
     if(!el.dataset.unitTemplate)return;
     el.disabled=true;
-    try{const mode=el.dataset.unitTemplate;const bytes=await createUnitWorkbook(data,mode);
-      if(active())download(bytes,'vora-satuan-'+mode+'.xlsx',panel,abort,active);
+    try{const mode=el.dataset.unitTemplate, numbered=mode==='ubah'&&parts.length>1;
+      const part=numbered?Number(panel.querySelector('[data-unit-part]').value):1;
+      const bytes=await createUnitWorkbook(data,mode,part);
+      const suffix=numbered?'-bagian-'+part+'-dari-'+parts.length:'';
+      if(active())download(bytes,'vora-satuan-'+mode+suffix+'.xlsx',panel,abort,active);
     }catch(e){if(active())out.textContent=e.message;}finally{el.disabled=false;}
   },{signal:abort});
 }

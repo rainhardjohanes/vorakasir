@@ -67,7 +67,14 @@ function headerStyle(sheet, header = 1, lastRow = sheet.rowCount) {
 }
 const yesNo = value => value === true ? 'Y' : 'T';
 
-export async function createProductWorkbook({ mode, outlet, products = [], categories = [], units = [] }) {
+export function productWorkbookParts(count) {
+  const limit = PRODUCT_WORKBOOK_LIMITS.importRows;
+  return Array.from({length:Math.ceil(count / limit)}, (_, index) => ({
+    number:index + 1, first:index * limit + 1, last:Math.min((index + 1) * limit, count),
+  }));
+}
+
+export async function createProductWorkbook({ mode, outlet, products = [], categories = [], units = [], part }) {
   const templateMode = normalizedMode(mode);
   if (!outlet?.id || typeof outlet.id !== 'string') throw message('Pilih outlet sebelum mengunduh template.');
   const catalog = ownRows(products, outlet.id, 'Produk');
@@ -75,6 +82,12 @@ export async function createProductWorkbook({ mode, outlet, products = [], categ
   if(!Array.isArray(units)||units.length>1000||units.some(row=>!row||row.outlet_id!==undefined&&row.outlet_id!==outlet.id||typeof row.code!=='string'||row.code.length>20||typeof row.name!=='string'||row.name.length>80||!Number.isInteger(row.precision)||row.precision<0||row.precision>6))throw message('Daftar satuan tidak sesuai outlet. Muat ulang katalog.');
   if (catalog.length > PRODUCT_WORKBOOK_LIMITS.exportRows || groups.length > PRODUCT_WORKBOOK_LIMITS.exportRows) throw message('Katalog terlalu besar untuk ekspor ini. Hubungi dukungan; data tidak dipotong.');
   if (templateMode === 'update' && catalog.some(product => typeof product.id !== 'string' || !product.id)) throw message('ID produk pada katalog tidak valid. Muat ulang sebelum mengunduh.');
+  let rowsToExport = catalog;
+  if (mode === 'update' && (catalog.length > PRODUCT_WORKBOOK_LIMITS.importRows || part !== undefined)) {
+    const selected = productWorkbookParts(catalog.length)[part - 1];
+    if (!Number.isInteger(part) || !selected) throw message('Pilih bagian katalog yang tersedia untuk template ubah.');
+    rowsToExport = catalog.slice(selected.first - 1, selected.last);
+  }
   const { Workbook } = await loadEngine();
   const workbook = new Workbook();
   workbook.creator = 'VORA Kasir';
@@ -90,7 +103,7 @@ export async function createProductWorkbook({ mode, outlet, products = [], categ
   sheet.getCell('A1').font = { name: 'Aptos', size: 16, bold: true, color: { argb: theme.dark } };
   sheet.getRow(1).height = 29;
   if (templateMode === 'update') {
-    for (const product of catalog) sheet.addRow({
+    for (const product of rowsToExport) sheet.addRow({
       'ID produk': product.id, 'Nama produk': literal(product.name), SKU: literal(product.sku), Kategori: literal(product.category), Satuan: literal(product.unit || 'Pcs'),
       'Harga jual': finiteNumber(product.price, 'Harga jual'), 'Harga pokok': finiteNumber(product.buy_price, 'Harga pokok'),
       Favorit: yesNo(product.is_favorite), 'Monitor stok': yesNo(product.track_stock),
@@ -119,7 +132,7 @@ export async function createProductWorkbook({ mode, outlet, products = [], categ
     ['Outlet', literal(outlet.name || outlet.id)],
     ['Diunduh pada', exportedAt],
     ['Mulai di baris 5', templateMode === 'add' ? 'Ganti produk CONTOH pada baris 5 atau hapus baris tersebut. Pertahankan judul kolom pada baris 4.' : 'Produk aktif outlet ini sudah terisi. Sisakan baris yang akan diubah. Menghapus baris dari file tidak menghapus produk di aplikasi.'],
-    ['Batas impor', 'Maksimal 500 produk dan 5 MB per unggahan. Katalog lebih besar tetap diekspor utuh; bagi menjadi beberapa file dengan sheet Petunjuk, Kategori, dan _VORA tetap disertakan.'],
+    ['Batas impor', 'Maksimal 500 produk dan 5 MB per unggahan. Untuk katalog besar, unduh tiap bagian melalui Impor produk → Template ubah. Pertahankan sheet Petunjuk, Kategori dan _VORA.'],
     ['Kolom wajib', templateMode === 'add' ? 'Nama produk, SKU, Kategori, dan Harga jual wajib diisi. Satuan kosong menggunakan Pcs; Harga pokok dan Stok awal kosong menggunakan 0.' : 'ID produk dan Versi produk adalah identitas serta versi saat diunduh. Jangan mengubahnya. Kolom Versi produk disembunyikan agar tidak teredit.'],
     ['SKU', 'Gunakan format sel Teks, terutama barcode dengan nol di depan atau lebih dari 15 digit. Jangan gunakan rumus.'],
     ['Satuan', 'Satuan produk baru dapat memakai kode satuan outlet di bawah. Produk yang sudah tersimpan mempertahankan satuan dasarnya. Konversi kemasan diatur per barang melalui Persediaan; mengganti tulisan satuan tidak mengonversi saldo.'],

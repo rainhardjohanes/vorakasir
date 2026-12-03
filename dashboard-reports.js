@@ -280,14 +280,27 @@ function salesDefinition(report) {
   };
 }
 
+function productPercent(value, total) {
+  return Number.isFinite(value) && total > 0 ? Math.round(value / total * 10000) / 100 : null;
+}
+function verifiedProductRevenue(products) {
+  return products.reduce((total, row) => total !== null && Number.isFinite(row.revenue) ? total + row.revenue : null, 0);
+}
+function percentLabel(label, value) {
+  return small(label + ' ' + (value === null ? '—' : number(value) + '%'));
+}
+
 function definition(view, report) {
   const fields = productFields(report);
   if (view === 'sales') return salesDefinition(report);
-  if (view === 'product-report') return {
+  if (view === 'product-report') {
+    const productRevenue = verifiedProductRevenue(report.products);
+    return {
     headers: ['Produk / SKU', 'Terjual / refund', report.historicalCompatibility?.unknownRefundCount ? 'Kuantitas pada struk sebelum refund' : 'Kuantitas neto', 'Nilai item', 'Penjualan neto produk', 'HPP neto struk', 'Laba kotor struk'], rows: report.products,
     search: row => [row.name, row.category, row.skus, row.baseUnit, ...row.units.map(unit => unit.label)].join(' '),
-    row: row => `<tr><td><strong>${h(row.name)}</strong>${small([row.category, row.skus].filter(Boolean).join(' · '))}</td><td>${h(formatProductQuantity(row.recordedQty, row.baseUnit))}${small('Refund ' + formatProductQuantity(row.refundQty, row.baseUnit))}</td><td>${h(formatProductQuantity(row[fields.productQuantityMetric], row.baseUnit))}${small(productUnitBreakdown(row, fields.productQuantityMetric === 'recordedQty'))}</td>${td(money(row[fields.productAmountMetric]), 'r-num')}${td(money(row.revenue), 'r-num')}<td class="r-num">${h(money(row.cost))}${row.provisional ? small('Sementara') : ''}</td>${td(money(row.profit), 'r-num')}</tr>`,
-  };
+    row: row => `<tr><td><strong>${h(row.name)}</strong>${small([row.category, row.skus].filter(Boolean).join(' · '))}</td><td>${h(formatProductQuantity(row.recordedQty, row.baseUnit))}${small('Refund ' + formatProductQuantity(row.refundQty, row.baseUnit))}</td><td>${h(formatProductQuantity(row[fields.productQuantityMetric], row.baseUnit))}${small(productUnitBreakdown(row, fields.productQuantityMetric === 'recordedQty'))}</td>${td(money(row[fields.productAmountMetric]), 'r-num')}<td class="r-num">${h(money(row.revenue))}${percentLabel('Kontribusi', productPercent(row.revenue, productRevenue))}</td><td class="r-num">${h(money(row.cost))}${row.provisional ? small('Sementara') : ''}</td><td class="r-num">${h(money(row.profit))}${percentLabel('Margin', productPercent(row.profit, row.revenue))}</td></tr>`,
+    };
+  }
   if (view === 'payments' || view === 'staff-report') return {
     headers: [view === 'payments' ? 'Metode pembayaran' : 'Nama kasir', view === 'payments' && report.historicalCompatibility ? 'Struk yang memakai metode' : 'Transaksi', 'Nilai struk', 'Refund', 'Penerimaan bersih', 'Rata-rata / struk', 'MDR'],
     rows: view === 'payments' ? report.methods : report.cashiers, search: row => row.name,
@@ -425,10 +438,13 @@ export function transactionDetail(sale, report, outlet) {
 function exportDataRows(view, report) {
   if (!report) return [];
   const fields = productFields(report);
-  if (view === 'product-report') return [
-    ['Produk', 'Kategori', report.historicalCompatibility?.unknownRefundCount ? 'Kuantitas pada struk sebelum refund' : 'Kuantitas neto', 'Nilai item sebelum diskon dan pajak struk', 'Satuan dasar', 'SKU satuan jual', 'Terjual dalam satuan dasar', 'Refund dalam satuan dasar', 'Rincian satuan jual', 'Penjualan neto produk', 'HPP neto struk', 'Laba kotor struk', 'Status HPP'],
-    ...report.products.map(row => [row.name, row.category, row[fields.productQuantityMetric], row[fields.productAmountMetric], row.baseUnit || null, row.skus || null, row.recordedQty, row.refundQty, productUnitBreakdown(row, fields.productQuantityMetric === 'recordedQty'), row.revenue, row.cost, row.profit, row.cost === null ? 'Belum tersedia' : row.provisional ? 'Sementara' : 'Tercatat']),
-  ];
+  if (view === 'product-report') {
+    const productRevenue = verifiedProductRevenue(report.products);
+    return [
+    ['Produk', 'Kategori', report.historicalCompatibility?.unknownRefundCount ? 'Kuantitas pada struk sebelum refund' : 'Kuantitas neto', 'Nilai item sebelum diskon dan pajak struk', 'Satuan dasar', 'SKU satuan jual', 'Terjual dalam satuan dasar', 'Refund dalam satuan dasar', 'Rincian satuan jual', 'Penjualan neto produk', 'HPP neto struk', 'Laba kotor struk', 'Status HPP', 'Margin kotor (%)', 'Kontribusi penjualan neto produk (%)'],
+    ...report.products.map(row => [row.name, row.category, row[fields.productQuantityMetric], row[fields.productAmountMetric], row.baseUnit || null, row.skus || null, row.recordedQty, row.refundQty, productUnitBreakdown(row, fields.productQuantityMetric === 'recordedQty'), row.revenue, row.cost, row.profit, row.cost === null ? 'Belum tersedia' : row.provisional ? 'Sementara' : 'Tercatat', productPercent(row.profit, row.revenue), productPercent(row.revenue, productRevenue)]),
+    ];
+  }
   if (view === 'payments' || view === 'staff-report') return [[view === 'payments' ? 'Metode pembayaran' : 'Nama kasir', view === 'payments' && report.historicalCompatibility ? 'Struk yang memakai metode' : 'Transaksi', 'Nilai struk sebelum refund', 'Refund', 'Penerimaan bersih', 'Rata-rata penerimaan per struk', 'MDR'], ...(view === 'payments' ? report.methods : report.cashiers).map(row => [row.name, row.count, row.gross, row.refund, row.net, averageKnown(row.net, row.count), row.mdr])];
   if (view === 'profit') return [['Komponen', 'Nominal IDR'], ...profitLines(report), ['Status laporan', reportAvailabilityNotes('profit', report).join(' ') || 'Berdasarkan transaksi dan biaya yang tercatat.']];
   if (view === 'expenses') return [['ID catatan', 'Tanggal usaha', 'Kategori', 'Keterangan', 'Sumber dana', 'Staf', 'Status', 'Nominal IDR', 'Format catatan', 'Klasifikasi'], ...expenseRows(report).map(row => [row.id, row.date, row.label, row.description, row.source, row.staff, expenseStatus(row), row.amount, row.manual ? 'Kas keluar POS' : row.legacy ? 'Lama' : 'Buku biaya', row.manual ? 'Kas keluar manual; belum dikategorikan' : 'Biaya usaha'])];

@@ -19,7 +19,7 @@ function recordedAccounting(cart) {
   const signature = JSON.stringify(cart.filter(item => object(item) && !item.isPayment).map(item => [item.id,item.qty,item.price]));
   return snapshot?.version === 1 && snapshot.signature === signature ? parts(snapshot.parts) : null;
 }
-function reference(row, cart) {
+export function orderReference(row, cart = row.cart_data || []) {
   const marker = cart[0]?._voraOrder;
   if (object(marker) && marker.version === 1 && date(marker.business_date) && /^K\d{2,16}$/.test(marker.terminal_code || '')
     && Number.isSafeInteger(marker.sequence) && marker.sequence > 0) {
@@ -91,7 +91,7 @@ export function normalizeUnpaidOrder(row, outletId) {
   if (!items.length) warnings.push('Daftar produk pesanan belum tersedia.');
   if (warnings.length) paymentState='review';
   const customer = object(row.customer) ? row.customer : {};
-  return {id:row.id,outletId,...reference(row,cart),date:date(row.date)?row.date:null,name:text(row.name),description:text(row.items),orderType:text(row.order_type),tableName:text(row.ojek_code),
+  return {id:row.id,outletId,...orderReference(row,cart),date:date(row.date)?row.date:null,name:text(row.name),description:text(row.items),orderType:text(row.order_type),tableName:text(row.ojek_code),
     customer:{name:text(customer.name),phone:text(customer.phone),address:text(customer.address)},items,adjustments,remainingTotal,originalTotal,paidPrincipal,
     accounting:accounting ? {...accounting,basis:accountingBasis} : null,paymentState,paymentLabel:paymentState==='partial'?'Dibayar sebagian':paymentState==='review'?'Perlu diperiksa':'Belum lunas',
     itemCount:items.some(item=>item.qty===null)?null:items.reduce((sum,item)=>sum+item.qty,0),servedBy:details.servedBy,orderNote:details.orderNote,

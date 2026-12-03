@@ -8,12 +8,13 @@ export { unitEditorAllowed,unitStockLabel,unitBaseDisplayPrice,unitEditorRows,hi
 export function unitAction(data,product){return unitEditorAllowed(data,data?.outletId,product.id)?`<button class="ops-edit mu-open" type="button" data-ops="product-units" data-id="${h(product.id)}" aria-label="Satuan dan harga ${h(product.name)}">Satuan & harga</button>`:'';}
 export function unitEditorShell(){return '<div class="mu-editor" data-unit-editor></div>';}
 /** Injected adapter must commit registry/conversion/metadata atomically. No Supabase/imported client in this module. */
-export function mountUnitEditor(host,{data,product,adapter,isCurrent=()=>true,onSaved=()=>{},onCancel=()=>{}}){
+export function mountUnitEditor(host,{data,product,adapter,initialRows,isCurrent=()=>true,onSaved=()=>{},onCancel=()=>{}}){
   host.classList.add('mu-editor');
   const context=unitEditorContext(data,product),controller=new AbortController();let units=context.units,rows=[],busy=false,error='',draftSequence=0;
   let operation={id:id(),signature:null};
   let review = null;
-  rows=unitEditorRows(context);
+  if(initialRows)prepareUnitDraft(context,initialRows);
+  rows=initialRows?structuredClone(initialRows):unitEditorRows(context);
   const base=context.item.base_unit_id,baseUnit=units.find(u=>u.id===base),currencyGroup=(index,group)=>{
     const found=rows[index].group_prices.find(row=>row.price_group_id===group.id);
     return `<label><span>${h(group.name)}</span><input type="number" min="0" step="1" inputmode="numeric" data-mu-group="${h(group.id)}" data-index="${index}" value="${h(found?.price??'')}" placeholder="Ikuti harga normal satuan"></label>`;

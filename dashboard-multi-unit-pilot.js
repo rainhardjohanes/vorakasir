@@ -16,7 +16,7 @@ export function enableUnitStyles() {
   document.head.append(link);
 }
 
-export function openUnitProductEditor(api, product, { modal, signal, current, onClose }) {
+export function openUnitProductEditor(api, product, { modal, signal, current, onClose, initialRows }) {
   if (!product || !unitEditorAllowed(api.data, api.outlet.id, product.id)) return;
   const panel = modal({
     title: 'Satuan & harga produk',
@@ -31,6 +31,7 @@ export function openUnitProductEditor(api, product, { modal, signal, current, on
     data: api.data,
     product,
     adapter,
+    initialRows,
     isCurrent: () => current() && panel.isConnected,
     onCancel: onClose,
     onSaved: async () => {

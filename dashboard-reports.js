@@ -1,6 +1,9 @@
+import { receiptOrderSource, orderTraceControl, bindOrderPaymentTrace } from '/dashboard-order-payment-trace.js';
+import { refundEventRows } from '/dashboard-refund-register.js';
+import { formatProductQuantity, productUnitBreakdown } from '/dashboard-product-sales-report.js';
 import { normalizeReceiptDetails } from '/dashboard-receipt-details.js';
 import { escapeHtml as h } from '/dashboard-data.js';
-import { refundAmount, netSaleAmount } from '/dashboard-lib-refundReports.js';
+import { verifiedSaleRefund } from '/dashboard-sales-refund-amount.js';
 import { historicalDisplayPlan, historicalTenderSnapshot, negateKnown, averageKnown } from '/dashboard-historical-reports.js';
 import { receiptIdentity, receiptLineTotal, isImportedHistory, readImportedHistory } from '/dashboard-lib-importedHistory.js';
 
@@ -35,18 +38,19 @@ const table = (headers, rows) => `<div class="r-table-wrap" tabindex="0" role="r
 const td = (value, cls = '') => `<td${cls ? ` class="${cls}"` : ''}>${h(value)}</td>`;
 const small = value => `<small>${h(value)}</small>`;
 const historyState = (sale, report) => report?.historicalCompatibility?.saleStates.find(state => state.id === sale.id);
-const reportedRefund = (sale, report) => historyState(sale, report)?.refund ?? (historyState(sale, report)?.refund === null ? null : refundAmount(sale, report.logs));
-const reportedNet = (sale, report) => historyState(sale, report)?.net ?? (historyState(sale, report)?.net === null ? null : netSaleAmount(sale, report.logs));
+const reportedRefund = (sale, report) => amountsBySale(report).get(sale.id)?.refund ?? null;
+const reportedNet = (sale, report) => amountsBySale(report).get(sale.id)?.net ?? null;
 const productFields = report => historicalDisplayPlan(report) || { productQuantityMetric: 'qty', productAmountMetric: 'amount', productLabel: 'Kuantitas neto setelah pengembalian item' };
 const saleButton = sale => `<button type="button" class="r-transaction" data-report-sale="${h(sale.id)}">${h(receiptIdentity(sale))}</button>`;
 
 function statusLabel(sale, report) {
   if (historyState(sale, report)?.statusLabel) return historyState(sale, report).statusLabel;
+  if (reportedRefund(sale, report) === null) return 'Refund belum terverifikasi';
   if (sale.status === 'REFUNDED') return 'Refund penuh';
   if (sale.status === 'PARTIAL_REFUND' || Number(sale.refunded_amount) > 0) return 'Refund sebagian';
   return sale.status === 'SUCCESS' ? 'Selesai' : (sale.status || 'Belum tercatat');
 }
-const saleStatus = (sale, report) => badge(statusLabel(sale, report), sale.status === 'SUCCESS' && !Number(sale.refunded_amount) ? '' : 'amber');
+const saleStatus = (sale, report) => badge(statusLabel(sale, report), sale.status === 'SUCCESS' && reportedRefund(sale, report) === 0 ? '' : 'amber');
 const manualCashOut = report => report.manualCashOut || { rows: [], total: 0 };
 const expenseRows = report => [...report.expense.expenses, ...manualCashOut(report).rows].sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.id || '').localeCompare(String(a.id || '')));
 const expenseStatus = row => row.manual ? 'Belum dikategorikan' : row.reversal ? 'Pembatalan' : row.reversed ? 'Dibatalkan' : 'Tercatat';
@@ -127,22 +131,23 @@ function dailyDetails(report) {
 
 function topProducts(report) {
   const fields = productFields(report), qty = fields.productQuantityMetric, amount = fields.productAmountMetric;
-  const products = report.products.slice(0, 5);
+  const products = report.products.filter(row => row[qty] === null || row[qty] > 0).sort((a, b) => b[amount] - a[amount]).slice(0, 5);
   if (!products.length) return empty('Belum ada produk terjual pada periode ini.');
-  const maximum = Math.max(1, ...products.map(row => numeric(row[qty]) ?? 0));
-  return `<div class="r-product-ranks">${products.map((row, index) => `<div class="r-product-rank"><span class="r-rank">${index + 1}</span><div><div class="r-product-rank-label"><span><strong>${h(row.name)}</strong><small>${h(row.category)}</small></span><span><strong>${h(number(row[qty]))} <small>${report.historicalCompatibility?.unknownRefundCount ? 'tercatat' : 'terjual'}</small></strong><small>${h(money(row[amount]))}</small></span></div><div class="r-bar-track"><i style="width:${fraction(row[qty], maximum)}%;background:${index ? '#77b89b' : '#17664c'}"></i></div></div></div>`).join('')}</div>`;
+  const maximum = Math.max(1, ...products.map(row => numeric(row[amount]) ?? 0));
+  return `<div class="r-product-ranks">${products.map((row, index) => `<div class="r-product-rank"><span class="r-rank">${index + 1}</span><div><div class="r-product-rank-label"><span><strong>${h(row.name)}</strong><small>${h(row.category)}</small></span><span><strong>${h(formatProductQuantity(row[qty], row.baseUnit))} <small>${report.historicalCompatibility?.unknownRefundCount ? 'tercatat' : 'terjual'}</small></strong><small>${h(money(row[amount]))}</small></span></div><div class="r-bar-track"><i style="width:${fraction(row[amount], maximum)}%;background:${index ? '#77b89b' : '#17664c'}"></i></div></div></div>`).join('')}</div>`;
 }
 
 function overview(report) {
   const history = historicalDisplayPlan(report);
   const peak = history?.hideNetChart ? null : [...report.days].sort((a, b) => b.net - a.net)[0];
   const recent = report.sales.slice(0, 5).map(sale => `<tr><td>${saleButton(sale)}${small(`${date(sale.date)} · ${sale.time || '—'}`)}</td><td>${h(sale.method || 'Belum tercatat')}${small(statusLabel(sale, report))}</td>${td(money(reportedNet(sale, report)), 'r-num')}</tr>`);
-  return `${metrics(report)}<div class="r-overview-chart">${section('Tren penerimaan', 'Angka harian berdasarkan tanggal usaha pada struk', `<div class="r-chart-total"><span><i></i>Penerimaan setelah refund, termasuk pajak dan layanan</span><strong>${h(money(report.finance.netReceipts))}</strong></div><div data-report-chart>${chart(report)}</div><div class="r-chart-caption">${peak && report.sales.length ? `Penerimaan tertinggi: ${h(date(peak.date))} · ${h(money(peak.net))}` : history?.hideNetChart ? 'Penerimaan neto belum dapat dipastikan; buka tampilan Transaksi untuk melihat jumlah struk.' : 'Menunggu transaksi pertama pada periode ini.'}</div>${dailyDetails(report)}`, '<div class="r-chart-controls" aria-label="Tampilan grafik"><button type="button" data-report-chart-metric="net" aria-pressed="true">Penerimaan</button><button type="button" data-report-chart-metric="count" aria-pressed="false">Transaksi</button></div>')}</div><div class="r-overview-grid">${section('Metode pembayaran', history?.paymentChartLabel || 'Komposisi penerimaan setelah refund', paymentChart(report), link('payments', 'Lihat laporan'))}${section('Produk terlaris', history?.productLabel || 'Kuantitas neto setelah pengembalian item', topProducts(report), link('product-report', 'Lihat laporan'))}${section('Jenis pesanan', 'Penerimaan bersih berdasarkan jenis pesanan', bars(report.orderTypes), link('sales', 'Lihat laporan'))}${section('Transaksi terbaru', 'Pilih nomor struk untuk membuka rincian', table(['No. transaksi / waktu', 'Pembayaran', 'Penerimaan bersih'], recent), link('sales', 'Semua transaksi'))}</div>`;
+  return `${metrics(report)}<div class="r-overview-chart">${section('Tren penerimaan', 'Angka harian berdasarkan tanggal usaha pada struk', `<div class="r-chart-total"><span><i></i>Penerimaan setelah refund, termasuk pajak dan layanan</span><strong>${h(money(report.finance.netReceipts))}</strong></div><div data-report-chart>${chart(report)}</div><div class="r-chart-caption">${peak && report.sales.length ? `Penerimaan tertinggi: ${h(date(peak.date))} · ${h(money(peak.net))}` : history?.hideNetChart ? 'Penerimaan neto belum dapat dipastikan; buka tampilan Transaksi untuk melihat jumlah struk.' : 'Menunggu transaksi pertama pada periode ini.'}</div>${dailyDetails(report)}`, '<div class="r-chart-controls" aria-label="Tampilan grafik"><button type="button" data-report-chart-metric="net" aria-pressed="true">Penerimaan</button><button type="button" data-report-chart-metric="count" aria-pressed="false">Transaksi</button></div>')}</div><div class="r-overview-grid">${section('Metode pembayaran', history?.paymentChartLabel || 'Komposisi penerimaan setelah refund', paymentChart(report), link('payments', 'Lihat laporan'))}${section('Produk terlaris', (history?.productLabel || 'Setelah pengembalian item') + ' · Urutan menurut nilai item', topProducts(report), link('product-report', 'Lihat laporan'))}${section('Jenis pesanan', 'Penerimaan bersih berdasarkan jenis pesanan', bars(report.orderTypes), link('sales', 'Lihat laporan'))}${section('Transaksi terbaru', 'Pilih nomor struk untuk membuka rincian', table(['No. transaksi / waktu', 'Pembayaran', 'Penerimaan bersih'], recent), link('sales', 'Semua transaksi'))}</div>`;
 }
 
 function hub(report,commissionPilotEnabled=false) {
   const cards = [
     ['sales', 'receipt', 'Penjualan', 'Telusuri transaksi, rincian struk, dan penerimaan outlet.', `${number(report.sales.length)} transaksi`],
+    ['sales-analysis', 'chart', 'Analisis penjualan', 'Bandingkan penerimaan antarcabang, periode, jam, dan jenis pesanan.', 'Perbandingan dengan periode sebelumnya'],
     ['product-report', 'product', 'Performa produk', 'Kenali produk terlaris dan nilai item yang masih terjual.', `${number(report.products.length)} produk tercatat`],
     ['payments', 'payment', 'Metode pembayaran', 'Lihat komposisi penerimaan, refund, dan biaya pembayaran.', `${number(report.methods.length)} metode pembayaran`],
     ['tax-report', 'receipt', 'Laporan pajak', 'Lihat pajak yang tercatat saat pembayaran dan koreksi refund.', 'Sesuai snapshot pada struk'],
@@ -150,7 +155,7 @@ function hub(report,commissionPilotEnabled=false) {
     ['staff-performance', 'staff', 'Kinerja staf', 'Lihat layanan yang dikerjakan, penjualan item, dan komisi per staf.', 'Berdasarkan staf pelaksana layanan'],
     ['shift-report', 'receipt', 'Tutup kasir', 'Rincian tunai, non-tunai, arus kas, dan selisih setiap shift.', 'Setiap shift ditampilkan terpisah'],
     ['staff-report', 'staff', 'Kinerja kasir', 'Tinjau transaksi dan penerimaan berdasarkan nama kasir.', `${number(report.cashiers.length)} nama kasir`],
-    ['refunds', 'refund', 'Pengembalian dana', 'Periksa pengembalian dana untuk struk pada periode pilihan.', `${number(report.refunds.length)} struk dengan refund`],
+    ['refunds', 'refund', 'Pengembalian dana', 'Telusuri VOID pesanan dan refund pembayaran menurut tanggal kejadian atau tanggal struk.', 'Register kejadian dan struk'],
     ['expenses', 'expense', 'Biaya usaha', 'Pantau biaya operasional dan catatan pembatalannya.', `${number(report.expense.expenses.length)} catatan biaya`],
   ];
   return `<section class="r-banner"><div><small>LAPORAN KEUANGAN</small><h2>Laporan laba rugi</h2><p>Pendapatan, harga pokok, dan biaya usaha dalam satu laporan.</p></div>${link('profit', 'Lihat laba rugi')}</section><div class="r-hub-grid">${cards.filter(([view])=>view!=='commission-report'||commissionPilotEnabled===true).map(([view, symbol, title, description, caption]) => `<a class="r-card r-report-card" href="#${view}" data-report-route="${view}"><span>${icon(symbol)}</span><h2>${title}</h2><p>${description}</p><strong>${h(caption)} ${icon('arrow')}</strong></a>`).join('')}</div>`;
@@ -176,14 +181,102 @@ function profit(report, outlet, range) {
   return `<div class="r-profit-layout"><section class="r-card r-profit-report"><header class="r-profit-title"><div><h2>${h(outlet?.name || 'Outlet')}</h2><p>Laporan laba rugi · ${h(date(range.start))} – ${h(date(range.end))}</p></div>${profitFinal(f) ? badge('Data tercatat') : ''}</header><div class="r-profit-section"><h3>Pendapatan usaha</h3>${profitLine('Total nilai struk sebelum refund', f.receipts)}${profitLine('Pengembalian dana', negateKnown(f.refunds))}${profitLine('Penerimaan bersih', f.netReceipts, true)}${profitLine('Pajak pelanggan', negateKnown(f.tax))}${profitLine('Layanan', negateKnown(f.service))}${profitLine('Surcharge pelanggan', negateKnown(f.surcharge))}${profitLine('Penjualan bersih', f.revenue, true)}<p>Total struk sudah memperhitungkan diskon dan pembulatan. Pajak, layanan, dan surcharge dikeluarkan dari pendapatan usaha.</p></div><div class="r-profit-section"><h3>Harga pokok & biaya pembayaran</h3>${profitLine(profitFinal(f) ? 'HPP produk terjual' : 'Modal produk tercatat', negateKnown(f.cogs))}${profitLine('Laba kotor', f.grossProfit, true)}${profitLine('Biaya pembayaran / MDR', negateKnown(f.mdr))}${profitLine('Kontribusi setelah MDR', f.contribution, true)}</div><div class="r-profit-section"><h3>Biaya operasional</h3>${report.expense.categories.filter(row => row.amount !== 0).map(row => profitLine(row.label, -row.amount)).join('') || '<p>Belum ada biaya usaha pada periode ini.</p>'}${profitLine('Total biaya usaha', -report.expense.total, true)}</div><div class="r-profit-result"><div>Laba operasional sebelum pajak penghasilan<small>${margin === null ? (profitFinal(f) ? 'Margin belum tersedia untuk data ini' : numeric(report.operatingProfit) === null ? 'Data biaya belum lengkap' : 'Perkiraan dari biaya tercatat') : `Margin ${number(margin)}% dari penjualan bersih`}</small></div><strong>${h(money(report.operatingProfit))}</strong></div><p class="r-footnote">Refund mengikuti tanggal penjualan asal. Laporan ini mencakup data tersinkron dan biaya yang sudah dicatat; belum mencakup pajak penghasilan.</p></section><aside class="r-card r-profit-notes"><h2>Komposisi biaya usaha</h2><p>Hanya komponen yang tercatat untuk periode dan outlet yang dipilih.</p>${bars([{ name: 'HPP tercatat', amount: f.cogs }, { name: 'Biaya pembayaran', amount: f.mdr }, { name: 'Biaya operasional', amount: report.expense.total }], 'amount')}<div class="r-note"><strong>${profitFinal(f) ? 'Biaya pada transaksi' : 'Data biaya belum lengkap'}</strong><p>Modal produk mengikuti biaya pada transaksi dan retur barang. ${profitFinal(f) ? 'Laba dihitung setelah biaya pembayaran dan biaya usaha.' : numeric(report.operatingProfit) === null ? 'Laba belum tersedia karena data biaya belum lengkap.' : 'Laba merupakan perkiraan berdasarkan biaya yang sudah tercatat.'}</p></div>${link('expenses', 'Rincian biaya usaha')}</aside></div>`;
 }
 
+// Split receipts retain their full value in the sales ledger. Tender allocations
+// belong to the payment report. Only use method names recorded on the receipt.
+function saleMethods(sale) {
+  const payment = historicalTenderSnapshot(sale);
+  return payment.kind === 'imported'
+    ? [...new Set(payment.tenders.map(tender => tender.name))]
+    : [sale.method || 'Belum tercatat'];
+}
+const salesDimensions = {
+  method: { label: 'Metode pembayaran', values: saleMethods },
+  order: { label: 'Jenis pesanan', values: sale => [sale.order_type || sale.table_type || 'Belum tercatat'] },
+  cashier: { label: 'Kasir', values: sale => [sale.cashier || 'Belum tercatat'] },
+};
+
+export function readSalesFilters(host) {
+  const surface = host?.querySelector('.reports-surface[data-report-view="sales"]');
+  if (!surface) throw new TypeError('Buka kembali laporan penjualan sebelum mengekspor.');
+  const value = name => surface.querySelector(`[data-report-${name}]`)?.value || '';
+  const filters = { query: value('search'), filter: value('filter') || 'all', platform: value('platform') || 'all' };
+  for (const key of Object.keys(salesDimensions)) filters[key] = value(key);
+  return filters;
+}
+
+function dimensionSelects(sales) {
+  return Object.entries(salesDimensions).map(([key, { label, values }]) => {
+    const options = [...new Set(sales.flatMap(values))].sort((a, b) => a.localeCompare(b, 'id-ID'));
+    return `<label class="r-filter"><span class="sr-only">${label}</span><select data-report-${key}><option value="">Semua ${label.toLowerCase()}</option>${options.map(name => `<option value="${h(name)}">${h(name)}</option>`).join('')}</select></label>`;
+  }).join('');
+}
+
+const salesAmountsCache = new WeakMap();
+function amountsBySale(report) {
+  let amounts = salesAmountsCache.get(report);
+  if (amounts) return amounts;
+  const states = new Map((report.historicalCompatibility?.saleStates || []).map(state => [state.id, state]));
+  const logsBySale = new Map();
+  for (const log of report.logs || []) {
+    if (!logsBySale.has(log.sale_id)) logsBySale.set(log.sale_id, []);
+    logsBySale.get(log.sale_id).push(log);
+  }
+  amounts = new Map();
+  for (const sale of report.sales || []) {
+    const history = states.get(sale.id), gross = numeric(sale.total);
+    // A mixed period also has compatibility states for native receipts.
+    // Only imported receipts get their amounts from the migration evidence.
+    const imported = history && history.kind !== 'native';
+    const refund = imported ? history.refund : verifiedSaleRefund(sale, logsBySale.get(sale.id) || []);
+    const net = imported ? history.net : gross === null || refund === null ? null : Math.max(0, gross - refund);
+    amounts.set(sale.id, { gross, refund, net });
+  }
+  salesAmountsCache.set(report, amounts);
+  return amounts;
+}
+
+function salesTotals(sales, report) {
+  let receipts = 0, refunds = 0, net = 0;
+  const amounts = amountsBySale(report);
+  for (const sale of sales) {
+    const { gross, refund, net: remaining } = amounts.get(sale.id);
+    receipts = receipts === null || gross === null ? null : receipts + gross;
+    refunds = refunds === null || refund === null ? null : refunds + refund;
+    net = net === null || remaining === null ? null : net + remaining;
+  }
+  return { count: sales.length, receipts, refunds, net };
+}
+
+function salesSummary(totals) {
+  return summary([['Jumlah transaksi', number(totals.count)], ['Total struk', money(totals.receipts)],
+    ['Pengembalian dana', money(totals.refunds)], ['Penerimaan bersih', money(totals.net)]]);
+}
+
+export function salesReportScope(report, filters = {}) {
+  const state = { query: '', filter: 'all', platform: 'all', ...filters };
+  const def = salesDefinition(report);
+  const sales = visibleRows(def, state);
+  const descriptions = [];
+  if (state.query.trim()) descriptions.push(`Pencarian “${state.query.trim()}”`);
+  if (state.filter !== 'all') descriptions.push(def.filters.find(([value]) => value === state.filter)?.[1] || 'Status terpilih');
+  if (state.platform !== 'all') descriptions.push(def.platformOptions?.find(([value]) => value === state.platform)?.[1] || 'Platform terpilih');
+  for (const [key, dimension] of Object.entries(salesDimensions)) {
+    if (state[key]) descriptions.push(`${dimension.label}: ${state[key]}`);
+  }
+  const label = descriptions.join(' · ') || 'Seluruh periode';
+  const totals = salesTotals(sales, report);
+  return { ...report, sales, salesScope: { label, totals }, finance: { ...report.finance, refunds: totals.refunds } };
+}
+
 function salesDefinition(report) {
   const refundedIds = new Set(report.refunds.map(row => row.id));
   return {
+    salesReport: report,
     headers: ['Nomor struk / waktu', 'Pelanggan', 'Kasir / pelaksana', 'Pembayaran', 'Status', 'Penerimaan bersih'], rows: report.sales,
-    search: sale => [sale.id, receiptIdentity(sale), sale.date, sale.time, sale.cashier, sale.method, sale.table_type, sale.customer?.name, ...receiptExportFields(sale)].join(' '),
-    filters: [['all', 'Semua status'], ['complete', 'Selesai'], ['refund', 'Dengan refund'], ...(report.historicalCompatibility ? [['unknown', 'Riwayat perlu rekonsiliasi']] : [])],
-    filter: (sale, value) => value === 'all' || (value === 'unknown' ? historyState(sale, report)?.net === null : value === 'refund' ? refundedIds.has(sale.id) : sale.status === 'SUCCESS' && !Number(sale.refunded_amount) && historyState(sale, report)?.net !== null),
-    row: sale => `<tr><td>${saleButton(sale)}${small(`${date(sale.date)} · ${sale.time || '—'}`)}</td>${td(sale.customer?.name || 'Pelanggan umum')}<td>${h(sale.cashier || 'Belum tercatat')}${normalizeReceiptDetails(sale).servedBy ? small(`Pelaksana: ${normalizeReceiptDetails(sale).servedBy}`) : ''}</td>${td(sale.method || 'Belum tercatat')}<td>${saleStatus(sale, report)}</td>${td(money(reportedNet(sale, report)), 'r-num')}</tr>`,
+    search: sale => [sale.id, receiptIdentity(sale), sale.date, sale.time, sale.cashier, ...saleMethods(sale), sale.table_type, sale.customer?.name, ...receiptExportFields(sale)].join(' '),
+    filters: [['all', 'Semua status'], ['complete', 'Selesai'], ['refund', 'Dengan refund'], ...(report.sales.some(sale => reportedNet(sale, report) === null) ? [['unknown', 'Perlu rekonsiliasi']] : [])],
+    filter: (sale, value) => value === 'all' || (value === 'unknown' ? reportedNet(sale, report) === null : value === 'refund' ? refundedIds.has(sale.id) : sale.status === 'SUCCESS' && reportedRefund(sale, report) === 0),
+    row: sale => `<tr><td>${saleButton(sale)}${small(`${date(sale.date)} · ${sale.time || '—'}`)}</td>${td(sale.customer?.name || 'Pelanggan umum')}<td>${h(sale.cashier || 'Belum tercatat')}${normalizeReceiptDetails(sale).servedBy ? small(`Pelaksana: ${normalizeReceiptDetails(sale).servedBy}`) : ''}</td>${td(saleMethods(sale).join(' + '))}<td>${saleStatus(sale, report)}</td>${td(money(reportedNet(sale, report)), 'r-num')}</tr>`,
   };
 }
 
@@ -191,14 +284,24 @@ function definition(view, report) {
   const fields = productFields(report);
   if (view === 'sales') return salesDefinition(report);
   if (view === 'product-report') return {
-    headers: ['Produk', 'Kategori', report.historicalCompatibility?.unknownRefundCount ? 'Kuantitas pada struk sebelum refund' : 'Kuantitas neto', 'Nilai item'], rows: report.products,
-    search: row => `${row.name} ${row.category}`,
-    row: row => `<tr><td><strong>${h(row.name)}</strong></td>${td(row.category)}${td(number(row[fields.productQuantityMetric]), 'r-num')}${td(money(row[fields.productAmountMetric]), 'r-num')}</tr>`,
+    headers: ['Produk / SKU', 'Terjual / refund', report.historicalCompatibility?.unknownRefundCount ? 'Kuantitas pada struk sebelum refund' : 'Kuantitas neto', 'Nilai item', 'Penjualan neto produk', 'HPP neto struk', 'Laba kotor struk'], rows: report.products,
+    search: row => [row.name, row.category, row.skus, row.baseUnit, ...row.units.map(unit => unit.label)].join(' '),
+    row: row => `<tr><td><strong>${h(row.name)}</strong>${small([row.category, row.skus].filter(Boolean).join(' · '))}</td><td>${h(formatProductQuantity(row.recordedQty, row.baseUnit))}${small('Refund ' + formatProductQuantity(row.refundQty, row.baseUnit))}</td><td>${h(formatProductQuantity(row[fields.productQuantityMetric], row.baseUnit))}${small(productUnitBreakdown(row, fields.productQuantityMetric === 'recordedQty'))}</td>${td(money(row[fields.productAmountMetric]), 'r-num')}${td(money(row.revenue), 'r-num')}<td class="r-num">${h(money(row.cost))}${row.provisional ? small('Sementara') : ''}</td>${td(money(row.profit), 'r-num')}</tr>`,
   };
   if (view === 'payments' || view === 'staff-report') return {
     headers: [view === 'payments' ? 'Metode pembayaran' : 'Nama kasir', view === 'payments' && report.historicalCompatibility ? 'Struk yang memakai metode' : 'Transaksi', 'Nilai struk', 'Refund', 'Penerimaan bersih', 'Rata-rata / struk', 'MDR'],
     rows: view === 'payments' ? report.methods : report.cashiers, search: row => row.name,
     row: row => `<tr><td><strong>${h(row.name)}</strong></td>${td(number(row.count), 'r-num')}${td(money(row.gross), 'r-num')}${td(money(row.refund), 'r-num')}${td(money(row.net), 'r-num')}${td(money(averageKnown(row.net, row.count)), 'r-num')}${td(money(row.mdr), 'r-num')}</tr>`,
+  };
+  if (view === 'refunds' && report.refundEvents) return {
+    headers: ['Tanggal / waktu', 'Kejadian', 'Struk / pesanan', 'Kasir / otorisasi', 'Item / alasan', 'Nominal kejadian'],
+    rows: report.refundEvents,
+    search: row => [row.id, row.date, row.reference, row.saleId, row.saleDate, row.cashier, row.authorizer, row.items, row.reason].join(' '),
+    filters: [['all', 'Semua kejadian'], ['refund', 'Refund pembayaran'], ['void', 'VOID pesanan'], ['review', 'Perlu diperiksa']],
+    filter: (row, value) => value === 'all' || (value === 'review' ? row.needsReview : row.kind === value),
+    row: row => `<tr><td>${h(date(row.date))}${small(row.time)}</td><td>${badge(row.label, row.kind === 'refund' ? '' : 'amber')}${row.needsReview ? small('Perlu diperiksa') : ''}</td>
+      <td>${row.saleId ? `<button type="button" class="r-transaction" data-report-sale="${h(row.saleId)}">${h(row.reference)}</button>` : h(row.reference || '—')}${row.saleDate ? small(date(row.saleDate)) : ''}</td>
+      <td>${h(row.cashier || '—')}${small('Otorisasi: ' + (row.authorizer || '—'))}</td><td>${h(row.items || '—')}${small(row.reason)}</td><td class="r-num">${h(money(row.amount))}${row.amount === null && row.recordedAmount !== null ? small('Log kasir ' + money(row.recordedAmount)) : ''}</td></tr>`,
   };
   if (view === 'refunds') return {
     headers: ['Struk asal', 'Tanggal penjualan', 'Kasir', 'Status', 'Nilai struk', 'Refund', 'Penerimaan tersisa'], rows: report.refunds,
@@ -219,28 +322,45 @@ function definition(view, report) {
 
 function visibleRows(def, state) {
   const query = state.query.trim().toLocaleLowerCase('id-ID');
-  return def.rows.filter(row => (!query || def.search(row).toLocaleLowerCase('id-ID').includes(query)) && (!def.filter || def.filter(row, state.filter)));
+  const dimensions = def.salesReport ? Object.entries(salesDimensions).filter(([key]) => state[key]) : [];
+  return def.rows.filter(row => dimensions.every(([key, dimension]) => dimension.values(row).includes(state[key])) && (!query || def.search(row).toLocaleLowerCase('id-ID').includes(query)) && (!def.filter || def.filter(row, state.filter)));
 }
 
 function tablePage(def, state) {
   const rows = visibleRows(def, state), pages = Math.max(1, Math.ceil(rows.length / PER_PAGE));
   state.page = Math.min(Math.max(0, state.page), pages - 1);
   const first = state.page * PER_PAGE, chosen = rows.slice(first, first + PER_PAGE);
-  return `${table(def.headers, chosen.map(def.row))}<div class="r-table-footer"><span role="status">${rows.length ? `${number(first + 1)}–${number(Math.min(first + PER_PAGE, rows.length))} dari ${number(rows.length)}` : '0 catatan'}${rows.length !== def.rows.length ? ` · ${number(def.rows.length)} total` : ''}</span><div class="r-pagination" aria-label="Halaman tabel"><button type="button" data-report-page="${state.page - 1}"${state.page === 0 ? ' disabled' : ''} aria-label="Halaman sebelumnya">‹</button><span>${number(state.page + 1)} / ${number(pages)}</span><button type="button" data-report-page="${state.page + 1}"${state.page >= pages - 1 ? ' disabled' : ''} aria-label="Halaman berikutnya">›</button></div></div>`;
+  return `${def.salesReport ? salesSummary(salesTotals(rows, def.salesReport)) : ''}${table(def.headers, chosen.map(def.row))}<div class="r-table-footer"><span role="status">${rows.length ? `${number(first + 1)}–${number(Math.min(first + PER_PAGE, rows.length))} dari ${number(rows.length)}` : '0 catatan'}${rows.length !== def.rows.length ? ` · ${number(def.rows.length)} total` : ''}</span><div class="r-pagination" aria-label="Halaman tabel"><button type="button" data-report-page="${state.page - 1}"${state.page === 0 ? ' disabled' : ''} aria-label="Halaman sebelumnya">‹</button><span>${number(state.page + 1)} / ${number(pages)}</span><button type="button" data-report-page="${state.page + 1}"${state.page >= pages - 1 ? ' disabled' : ''} aria-label="Halaman berikutnya">›</button></div></div>`;
 }
 
 function reportTable(view, report, title, description, summaries) {
   const def = definition(view, report), state = { query: '', filter: 'all', page: 0 };
-  return `<section class="r-card r-data-card"><header class="r-card-head"><div><h2>${h(title)}</h2><p>${h(description)}</p></div>${badge(`${number(def.rows.length)} catatan`, 'gray')}</header>${summary(summaries)}<div class="r-toolbar"><label class="r-search">${icon('search')}<span class="sr-only">Cari di ${h(title.toLocaleLowerCase('id-ID'))}</span><input type="search" data-report-search placeholder="Cari di laporan…" maxlength="200" autocomplete="off"></label>${def.filters ? `<label class="r-filter"><span class="sr-only">Filter ${h(title.toLocaleLowerCase('id-ID'))}</span><select data-report-filter>${def.filters.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>` : ''}<span class="r-export-note">Excel dan PDF mencakup seluruh catatan periode ini.</span></div><div data-report-table>${tablePage(def, state)}</div></section>`;
+  return `<section class="r-card r-data-card"><header class="r-card-head"><div><h2>${h(title)}</h2><p>${h(description)}</p></div>${badge(`${number(def.rows.length)} catatan`, 'gray')}</header>${view === 'sales' ? '' : summary(summaries)}<div class="r-toolbar${view === 'sales' ? ' r-sales-toolbar' : ''}"><label class="r-search">${icon('search')}<span class="sr-only">Cari di ${h(title.toLocaleLowerCase('id-ID'))}</span><input type="search" data-report-search placeholder="Cari di laporan…" maxlength="200" autocomplete="off"></label>${def.filters ? `<label class="r-filter"><span class="sr-only">Filter ${h(title.toLocaleLowerCase('id-ID'))}</span><select data-report-filter>${def.filters.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>` : ''}${view === 'sales' ? dimensionSelects(report.sales) : ''}<span class="r-export-note">${view === 'sales' ? 'Excel dan PDF mengikuti filter. Nominal mencakup seluruh nilai struk yang cocok.' : 'Excel dan PDF mencakup seluruh catatan periode ini.'}</span></div><div data-report-table>${tablePage(def, state)}</div></section>`;
 }
 
 function detailView(view, report) {
   const f = report.finance, fields = productFields(report), history = historicalDisplayPlan(report);
   if (view === 'sales') return reportTable(view, report, 'Riwayat penjualan', 'Klik nomor struk untuk membuka invoice digital, lalu cetak atau simpan sebagai PDF.', [['Penerimaan bersih', money(f.netReceipts), 'Termasuk pajak dan layanan'], ['Jumlah transaksi', number(f.transactions)], ['Pengembalian dana', money(f.refunds), f.refunds === null ? 'Data pengembalian belum lengkap' : 'Untuk struk periode ini']]);
-  if (view === 'product-report') return reportTable(view, report, 'Performa produk', history?.productLabel ? `${history.productLabel}. Nilai item sebelum diskon dan pajak struk; tidak menunjukkan margin produk.` : 'Nilai item setelah refund kuantitas, sebelum diskon dan pajak struk. Tidak menunjukkan margin produk.', [['Produk tercatat', number(report.products.length)], [history?.productLabel || 'Kuantitas neto', number(sum(report.products, fields.productQuantityMetric))], ['Nilai item', money(sum(report.products, fields.productAmountMetric)), 'Bukan total penerimaan struk']]);
+  if (view === 'product-report') {
+    const total = key => report.products.every(row => row[key] != null) ? sum(report.products, key) : null;
+    return reportTable(view, report, 'Performa produk',
+      `${history?.productLabel || 'Kuantitas dalam satuan dasar dan rincian satuan jual'}. Nilai item sebelum diskon struk. Penjualan neto dan laba ditampilkan jika rupiah dapat ditelusuri ke produk. HPP mengikuti biaya pada struk dan stok yang dikembalikan.`,
+      [['Produk tercatat', number(report.products.length)], ['Nilai item', money(total(fields.productAmountMetric))], ['Penjualan neto produk', money(total('revenue'))]]);
+  }
   if (view === 'payments') return `<div class="r-two-columns">${section('Komposisi pembayaran', history?.paymentChartLabel || 'Penerimaan bersih setelah refund', paymentChart(report))}${section('Jenis pesanan', 'Penerimaan berdasarkan jenis pesanan', bars(report.orderTypes))}</div>` + reportTable(view, report, 'Rincian pembayaran', `MDR adalah biaya yang dikenakan ke merchant; tidak otomatis kembali saat refund.${history ? ' ' + history.paymentCountNote : ''}`, [['Penerimaan bersih', money(f.netReceipts)], ['Metode pembayaran', number(report.methods.length)], ['Biaya MDR', money(f.mdr)]]);
   if (view === 'staff-report') return reportTable(view, report, 'Penjualan per kasir', 'Dikelompokkan berdasarkan nama kasir pada struk, bukan penilaian jam kerja atau absensi.', [['Nama kasir tercatat', number(report.cashiers.length)], ['Transaksi', number(f.transactions)], ['Penerimaan bersih', money(f.netReceipts)]]);
-  if (view === 'refunds') return reportTable(view, report, 'Pengembalian dana', 'Mengikuti tanggal struk asal, termasuk refund yang dilakukan di luar periode pilihan. Buka struk untuk catatan yang tersedia.', [['Struk dengan refund tercatat', number(report.refunds.length)], ['Total refund tercatat', money(f.refunds)], ['Perlu rekonsiliasi', number(report.historicalCompatibility?.unknownRefundCount ?? report.refunds.filter(row => reportedRefund(row, report) === null).length)]]);
+  const refundTabs = view === 'refunds' ? `<nav class="r-tabs" aria-label="Dasar tanggal refund"><a href="#refunds" ${report.refundEvents ? 'aria-current="page" class="active"' : ''}>Tanggal kejadian</a><a href="#refunds?tab=struk" ${report.refundEvents ? '' : 'aria-current="page" class="active"'}>Tanggal struk asal</a></nav>` : '';
+  if (view === 'refunds' && report.refundEvents) {
+    const total = kind => {
+      const rows = report.refundEvents.filter(row => row.kind === kind);
+      return rows.some(row => row.amount === null) ? null : sum(rows, 'amount');
+    };
+    return refundTabs + reportTable(view, report, 'Register VOID dan refund',
+      'Periode mengikuti tanggal tindakan yang tercatat di kasir. Nominal VOID menunjukkan nilai pesanan yang dibatalkan sebelum lunas.',
+      [['Refund pembayaran', money(total('refund'))], ['Nilai VOID pesanan', money(total('void'))],
+       ['Perlu diperiksa', number(report.refundEvents.filter(row => row.needsReview).length)]]);
+  }
+  if (view === 'refunds') return refundTabs + reportTable(view, report, 'Pengembalian dana', 'Mengikuti tanggal struk asal, termasuk refund yang dilakukan di luar periode pilihan. Buka struk untuk catatan yang tersedia.', [['Struk dengan refund tercatat', number(report.refunds.length)], ['Total refund tercatat', money(f.refunds)], ['Perlu rekonsiliasi', number(report.historicalCompatibility?.unknownRefundCount ?? report.refunds.filter(row => reportedRefund(row, report) === null).length)]]);
   if (view === 'expenses') return `<div class="r-note r-expense-note"><strong>Biaya dari aplikasi kasir</strong><p>Halaman ini menampilkan catatan biaya yang telah tersinkron. Pencatatan dan pembatalan biaya dilakukan melalui aplikasi VORA POS. Pembatalan bernilai negatif agar biaya tidak dihitung dua kali.</p></div>` + reportTable(view, report, 'Catatan biaya usaha dan kas keluar', 'Tanggal usaha dan sumber dana sesuai catatan asli. Kas keluar manual ditampilkan terpisah dari perhitungan biaya.', [['Total biaya neto', money(report.expense.total), 'Setelah pembatalan tercatat'], ['Kas keluar manual', money(manualCashOut(report).total), `${number(manualCashOut(report).rows.length)} catatan · Belum dikategorikan; tidak masuk laba`], ['Catatan biaya', number(report.expense.expenses.length)], ['Kategori dengan biaya', number(report.expense.categories.filter(row => row.amount !== 0).length)]]);
   return '';
 }
@@ -305,10 +425,14 @@ export function transactionDetail(sale, report, outlet) {
 function exportDataRows(view, report) {
   if (!report) return [];
   const fields = productFields(report);
-  if (view === 'product-report') return [['Produk', 'Kategori', report.historicalCompatibility?.unknownRefundCount ? 'Kuantitas pada struk sebelum refund' : 'Kuantitas neto', 'Nilai item sebelum diskon dan pajak struk'], ...report.products.map(row => [row.name, row.category, row[fields.productQuantityMetric], row[fields.productAmountMetric]])];
+  if (view === 'product-report') return [
+    ['Produk', 'Kategori', report.historicalCompatibility?.unknownRefundCount ? 'Kuantitas pada struk sebelum refund' : 'Kuantitas neto', 'Nilai item sebelum diskon dan pajak struk', 'Satuan dasar', 'SKU satuan jual', 'Terjual dalam satuan dasar', 'Refund dalam satuan dasar', 'Rincian satuan jual', 'Penjualan neto produk', 'HPP neto struk', 'Laba kotor struk', 'Status HPP'],
+    ...report.products.map(row => [row.name, row.category, row[fields.productQuantityMetric], row[fields.productAmountMetric], row.baseUnit || null, row.skus || null, row.recordedQty, row.refundQty, productUnitBreakdown(row, fields.productQuantityMetric === 'recordedQty'), row.revenue, row.cost, row.profit, row.cost === null ? 'Belum tersedia' : row.provisional ? 'Sementara' : 'Tercatat']),
+  ];
   if (view === 'payments' || view === 'staff-report') return [[view === 'payments' ? 'Metode pembayaran' : 'Nama kasir', view === 'payments' && report.historicalCompatibility ? 'Struk yang memakai metode' : 'Transaksi', 'Nilai struk sebelum refund', 'Refund', 'Penerimaan bersih', 'Rata-rata penerimaan per struk', 'MDR'], ...(view === 'payments' ? report.methods : report.cashiers).map(row => [row.name, row.count, row.gross, row.refund, row.net, averageKnown(row.net, row.count), row.mdr])];
   if (view === 'profit') return [['Komponen', 'Nominal IDR'], ...profitLines(report), ['Status laporan', reportAvailabilityNotes('profit', report).join(' ') || 'Berdasarkan transaksi dan biaya yang tercatat.']];
   if (view === 'expenses') return [['ID catatan', 'Tanggal usaha', 'Kategori', 'Keterangan', 'Sumber dana', 'Staf', 'Status', 'Nominal IDR', 'Format catatan', 'Klasifikasi'], ...expenseRows(report).map(row => [row.id, row.date, row.label, row.description, row.source, row.staff, expenseStatus(row), row.amount, row.manual ? 'Kas keluar POS' : row.legacy ? 'Lama' : 'Buku biaya', row.manual ? 'Kas keluar manual; belum dikategorikan' : 'Biaya usaha'])];
+  if (view === 'refunds' && report.refundEvents) return refundEventRows(report);
   if (view === 'refunds') return [['Struk asal', 'Tanggal penjualan', 'Waktu struk', 'Kasir', 'Metode', 'Status', 'Total struk', 'Refund', 'Penerimaan tersisa', 'Catatan rekonsiliasi', 'Alasan refund tercatat', 'Staf pelaksana', 'Catatan pesanan / item', 'Rincian layanan / produk'], ...report.refunds.map(sale => [receiptIdentity(sale), sale.date, sale.time, sale.cashier, sale.method, statusLabel(sale, report), numeric(sale.total), reportedRefund(sale, report), reportedNet(sale, report), reportedRefund(sale, report) === null ? 'Refund belum dapat dipastikan' : '', report.logs.filter(log => log.sale_id === sale.id).map(log => log.reason || '').filter(Boolean).join(' | '), ...receiptExportFields(sale)])];
   return [['Nomor struk', 'Tanggal usaha', 'Waktu struk', 'Pelanggan', 'Kasir', 'Jenis pesanan', 'Metode', 'Status', 'Subtotal', 'Diskon', 'Pajak', 'Layanan', 'Surcharge', 'MDR', 'Total struk', 'Refund', 'Penerimaan bersih', 'Staf pelaksana', 'Catatan pesanan / item', 'Rincian layanan / produk'], ...report.sales.map(sale => [receiptIdentity(sale), sale.date, sale.time, sale.customer?.name || '', sale.cashier, sale.table_type, sale.method, statusLabel(sale, report), numeric(sale.subtotal), numeric(sale.discount), numeric(sale.tax), numeric(sale.service), numeric(sale.payment_surcharge), numeric(sale.mdr_fee), numeric(sale.total), reportedRefund(sale, report), reportedNet(sale, report), ...receiptExportFields(sale)])];
 }
@@ -329,7 +453,7 @@ function printReport(view, report, outlet, range) {
   const salePrint = ['overview', 'reports', 'sales'].includes(view);
   const rows = salePrint ? [['Nomor struk / tanggal', 'Kasir', 'Metode', 'Total struk', 'Refund', 'Neto'], ...report.sales.map(sale => [`${receiptIdentity(sale)}\n${sale.date} ${sale.time || ''}`, sale.cashier, sale.method, money(sale.total), money(reportedRefund(sale, report)), money(reportedNet(sale, report))])] : reportExportRows(view, report);
   const headers = rows[0] || [];
-  return `<header class="r-print-heading"><h2>${h(labels[view] || 'Laporan')} · ${h(outlet?.name || 'Outlet')}</h2><p>${h(date(range.start))} – ${h(date(range.end))} · seluruh catatan periode ini</p></header>${['overview', 'reports'].includes(view) ? summary([['Penjualan bersih', money(report.finance.revenue)], ['Penerimaan bersih', money(report.finance.netReceipts)], ['Laba operasional', money(report.operatingProfit)]]): ''}${report.historicalCompatibility ? warnings(report) : manualCashOutNotice(report)}${table(headers, rows.slice(1).map(row => `<tr>${row.map(value => td(value === null || value === undefined ? '—' : value)).join('')}</tr>`))}<p class="r-footnote">Data hanya mencakup catatan yang telah tersinkron. Tanggal mengikuti tanggal usaha pada struk. Ekspor Excel memuat seluruh komponen angka.</p>`;
+  return `<header class="r-print-heading"><h2>${h(labels[view] || 'Laporan')} · ${h(outlet?.name || 'Outlet')}</h2><p>${h(date(range.start))} – ${h(date(range.end))} · ${h(report.salesScope?.label || 'seluruh catatan periode ini')}</p></header>${report.salesScope ? salesSummary(report.salesScope.totals) : ''}${['overview', 'reports'].includes(view) ? summary([['Penjualan bersih', money(report.finance.revenue)], ['Penerimaan bersih', money(report.finance.netReceipts)], ['Laba operasional', money(report.operatingProfit)]]): ''}${report.historicalCompatibility ? warnings(report) : manualCashOutNotice(report)}${table(headers, rows.slice(1).map(row => `<tr>${row.map(value => td(value === null || value === undefined ? '—' : value)).join('')}</tr>`))}<p class="r-footnote">Data hanya mencakup catatan yang telah tersinkron. ${view === 'refunds' && report.refundEvents ? 'Periode mengikuti tanggal kejadian pada kasir.' : 'Tanggal mengikuti tanggal usaha pada struk.'} Ekspor Excel memuat seluruh komponen angka.</p>`;
 }
 
 /** Bind once after render; cleanup must be called before outlet/route/auth changes. */
@@ -344,6 +468,10 @@ export function bindReport(container, api) {
     state.query = event.target.value.slice(0, 200); state.page = 0; repaintTable();
   };
   const onChange = event => {
+    if (def?.salesReport) {
+      const dimension = Object.keys(salesDimensions).find(key => event.target.matches(`[data-report-${key}]`));
+      if (dimension) { state[dimension] = event.target.value; state.page = 0; repaintTable(); return; }
+    }
     if (!event.target.matches('[data-report-filter]') || !def) return;
     if (!def.filters?.some(([value]) => value === event.target.value)) return;
     state.filter = event.target.value; state.page = 0; repaintTable();
@@ -368,7 +496,9 @@ export function bindReport(container, api) {
       const sale = report.sales.find(row => row.id === target.dataset.reportSale && row.outlet_id === report.outletId);
       if (!sale) return;
       if (api.isCurrent?.() === false || api.signal?.aborted) return;
-      const panel = api.modal({ title: receiptIdentity(sale), description: 'Invoice digital', content: digitalInvoice(sale, report, outlet), footer: '<button type="button" class="btn btn-secondary" data-close-modal>Tutup</button><button type="button" class="btn btn-primary" data-invoice-print>Cetak / Simpan PDF</button>' });
+      const orderSource = receiptOrderSource(sale);
+      const panel = api.modal({ title: receiptIdentity(sale), description: 'Invoice digital', content: digitalInvoice(sale, report, outlet) + (orderSource ? orderTraceControl : ''), footer: '<button type="button" class="btn btn-secondary" data-close-modal>Tutup</button><button type="button" class="btn btn-primary" data-invoice-print>Cetak / Simpan PDF</button>' });
+      if (orderSource) bindOrderPaymentTrace(panel, api, orderSource);
       panel?.querySelector?.('[data-invoice-print]')?.addEventListener('click', () => {
         if (api.isCurrent?.() === false || api.signal?.aborted) return;
         api.print?.();
@@ -378,7 +508,7 @@ export function bindReport(container, api) {
   const beforePrint = () => {
     if (container.ownerDocument?.querySelector('#modal-root .r-digital-invoice')) return;
     const host = surface.querySelector('.r-print-report');
-    if (host) { host.innerHTML = printReport(view, report, outlet, range); host.setAttribute('aria-hidden', 'false'); }
+    if (host) { host.innerHTML = printReport(view, view === 'sales' ? salesReportScope(report, state) : report, outlet, range); host.setAttribute('aria-hidden', 'false'); }
   };
   const afterPrint = () => {
     const host = surface.querySelector('.r-print-report');

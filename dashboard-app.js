@@ -1,3 +1,5 @@
+import { loadRefundRegister } from '/dashboard-refund-register.js';
+import { loadSalesAnalysis, renderSalesAnalysis } from '/dashboard-sales-analysis.js';
 import { loadShiftReportSnapshot } from '/dashboard-shift-report-data.js';
 import { renderShiftReport, bindShiftReport, readShiftReportFilters } from '/dashboard-shift-report.js';
 import { buildShiftReportModel } from '/dashboard-shift-report-model.js';
@@ -24,7 +26,7 @@ import { identityGuard, validatePublicConfig, boundedFetch } from '/dashboard-se
 import { createAuthStorage, finishAuthLogout } from '/dashboard-auth-session.js';
 import { icon, escape as h } from '/dashboard-icons.js';
 import { renderAuth, bindAuth } from '/dashboard-auth.js';
-import { renderReport, bindReport, reportExportRows } from '/dashboard-reports.js';
+import { renderReport, bindReport, reportExportRows, readSalesFilters } from '/dashboard-reports.js';
 import { loadOperations, renderOperations, bindOperations } from '/dashboard-operations.js?v=20261203.mu1';
 import { formatRange, mountDateRange } from '/dashboard-date-range.js';
 import { renderSubscriptionCard } from '/dashboard-subscription.js';
@@ -46,6 +48,7 @@ const identity = identityGuard(), outletsScope = requestScope(), pageScope = req
 const authRoutes = new Set(['login','signup','verify','business','forgot','reset']);
 const operationRoutes = new Set(['products','settings','promotions','customers']);
 const titles = {
+  'sales-analysis':['Analisis penjualan','Bandingkan periode, outlet, waktu penjualan, dan jenis pesanan.'],
   overview:['Dashboard penjualan','Perkembangan bisnis dan transaksi outlet Anda.'],
   reports:['Pusat laporan','Laporan operasional dari transaksi yang sudah tersinkron.'],
   sales:['Laporan penjualan','Telusuri transaksi dan penerimaan penjualan.'],
@@ -58,7 +61,7 @@ const titles = {
   'commission-report':['Komisi staf','Komisi transaksi lunas dan pengurang refund berdasarkan staf penerima.'],
   'staff-performance':['Kinerja staf','Layanan, penjualan item, dan komisi berdasarkan staf pelaksana.'],
   'staff-report':['Kinerja kasir','Ringkasan transaksi berdasarkan nama kasir pada struk.'],
-  refunds:['Refund & pembatalan','Pengembalian dana pada periode penjualan terpilih.'],
+  refunds:['Refund & pembatalan','Riwayat pembatalan pesanan dan pengembalian pembayaran.'],
   expenses:['Biaya usaha','Biaya operasional yang tercatat dari aplikasi kasir.'],
   promotions:['Diskon & promo','Kelola penawaran yang tersedia di kasir outlet Anda.'],
   customers:['Pelanggan','Riwayat layanan, pembayaran, dan catatan setiap pelanggan outlet Anda.'],
@@ -130,7 +133,7 @@ function brand() { return '<a href="#overview" data-route="overview" class="bran
 function initials() { return h((state.user?.email||'V').slice(0,2).toUpperCase()); }
 function settingsTab() { return new URLSearchParams(location.hash.split('?')[1]||'').get('tab')||'business'; }
 function sidebar(current) {
-  const reports=['reports','sales','shift-report','profit','product-report','payments','tax-report','staff-performance','staff-report','refunds','expenses'];
+  const reports=['reports','sales','sales-analysis','shift-report','profit','product-report','payments','tax-report','staff-performance','staff-report','refunds','expenses'];
   const tab=settingsTab(), commission=current==='commission-report'||(current==='settings'&&tab==='commissions');
   const link=(key,label,glyph,active=current===key,child=false)=>`<a class="nav-item ${child?'nav-child ':''}${active?'active':''}" href="#${key}" data-route="${key}" ${active?'aria-current="page"':''}>${glyph?icon(glyph):''}<span>${label}</span></a>`;
   return `<button class="mobile-scrim" data-action="close-menu" aria-label="Tutup menu"></button><aside class="sidebar" aria-label="Navigasi dashboard">${picker()}<nav class="side-nav"><span class="nav-group-label">PENJUALAN</span>${link('overview','Ringkasan','grid')}${link('saved-orders','Pesanan tersimpan','clock')}<details class="nav-section" ${reports.includes(current)?'open':''}><summary class="nav-item ${reports.includes(current)?'section-active':''}">${icon('chart')}<span>Laporan usaha</span>${icon('down')}</summary><div class="nav-children">${reports.map(key=>link(key,key==='reports'?'Semua laporan':titles[key][0],null,current===key,true)).join('')}</div></details><span class="nav-group-label">KELOLA OUTLET</span>${link('products','Produk & kategori','box')}${link('customers','Pelanggan','users')}${link('promotions','Diskon & promo','spark')}${link('settings?tab=users','Karyawan','users',current==='settings'&&tab==='users')}${state.commissionEnabled?`<details class="nav-section" ${commission?'open':''}><summary class="nav-item ${commission?'section-active':''}">${icon('wallet')}<span>Komisi staf</span>${icon('down')}</summary><div class="nav-children">${link('settings?tab=commissions','Grup komisi',null,current==='settings'&&tab==='commissions',true)}${link('commission-report','Laporan komisi',null,current==='commission-report',true)}</div></details>`:`<button type="button" class="nav-item" data-action="commission-upgrade" ${state.loading?'disabled':''}>${icon('wallet')}<span>Komisi staf</span><span class="nav-premium-label">Premium</span></button>`}${link('settings','Pengaturan','settings',current==='settings'&&!['users','commissions'].includes(tab))}</nav><div class="side-bottom"><a class="sidebar-help" href="https://wa.me/6285755180005" target="_blank" rel="noopener noreferrer">${icon('help')}<span><strong>Perlu bantuan?</strong><small>Hubungi tim VORA</small></span>${icon('arrow')}</a><span class="sidebar-footnote">VORA POS · Bisnis lebih terpantau</span></div></aside>`;
@@ -147,7 +150,7 @@ function shell(current,content) {
   const moduleName={sales:'Penjualan',staff:'Karyawan',settings:'Pengaturan'}[module];
   const isReport=!operationRoutes.has(current)&&current!=='saved-orders';
   const moduleLink=(key,target,label)=>`<a href="#${target}" data-route="${target}" class="module-tab ${module===key?'active':''}" ${module===key?'aria-current="page"':''}>${label}</a>`;
-  return `<header class="topbar">${brand()}<button class="icon-btn menu-toggle" data-action="menu" aria-label="Buka menu navigasi" aria-expanded="false">${icon('menu')}</button><nav class="module-nav" aria-label="Modul bisnis">${moduleLink('sales','overview','Penjualan')}${moduleLink('staff','settings?tab=users','Karyawan')}${moduleLink('settings','settings','Pengaturan')}</nav><div class="top-actions"><button class="icon-btn" data-action="refresh" aria-label="Muat ulang data" ${state.loading?'disabled':''}>${icon('clock')}</button><button class="icon-btn search-button" data-action="search" aria-label="Cari menu">${icon('search')}</button><button class="top-profile" data-action="profile" aria-label="Akun dan keluar"><span class="avatar">${initials()}</span><span class="top-profile-copy"><strong>${h(outletDisplayName(outlet())||'Bisnis Anda')}</strong><small>Akun pemilik</small></span>${icon('down')}</button></div></header>${sidebar(current)}<div class="main-shell"><main class="dashboard-main" data-section="${staff?'staff':module}" id="main" tabindex="-1"><div class="mobile-outlet-context">${picker(true)}</div><div class="page-context"><span>${h(moduleName)}</span>${icon('chevron')}<strong>${h(title)}</strong></div><section class="page-heading"><div><h1>${h(title)}</h1><p>${h(description)}</p></div>${isReport?`<div class="page-heading-actions"><button class="btn btn-primary" data-action="export" ${!state.report||state.loading?'disabled':''}>${icon('download')} Ekspor laporan</button></div>`:current==='saved-orders'?'<span class="page-readonly">'+icon('lock')+' Pemantauan pesanan</span>':''}</section>${isReport?`<section class="period-toolbar" aria-label="Filter laporan"><div><span class="period-label">Periode laporan</span><button class="btn btn-secondary period-select" data-action="period" aria-haspopup="dialog">${icon('calendar')}<span>${h(formatRange(state.range))}</span>${icon('down')}</button></div><p>Outlet: <strong>${h(outletDisplayName(outlet()))}</strong></p></section>`:''}${subscriptionPanel(current)}<div id="page-content">${content}</div><footer class="page-footer"><span>© VORA POS · ${h(outletDisplayName(outlet()))}</span><span>Data tersinkron dari aplikasi kasir</span></footer></main></div>`;
+  return `<header class="topbar">${brand()}<button class="icon-btn menu-toggle" data-action="menu" aria-label="Buka menu navigasi" aria-expanded="false">${icon('menu')}</button><nav class="module-nav" aria-label="Modul bisnis">${moduleLink('sales','overview','Penjualan')}${moduleLink('staff','settings?tab=users','Karyawan')}${moduleLink('settings','settings','Pengaturan')}</nav><div class="top-actions"><button class="icon-btn" data-action="refresh" aria-label="Muat ulang data" ${state.loading?'disabled':''}>${icon('clock')}</button><button class="icon-btn search-button" data-action="search" aria-label="Cari menu">${icon('search')}</button><button class="top-profile" data-action="profile" aria-label="Akun dan keluar"><span class="avatar">${initials()}</span><span class="top-profile-copy"><strong>${h(outletDisplayName(outlet())||'Bisnis Anda')}</strong><small>Akun pemilik</small></span>${icon('down')}</button></div></header>${sidebar(current)}<div class="main-shell"><main class="dashboard-main" data-section="${staff?'staff':module}" id="main" tabindex="-1"><div class="mobile-outlet-context">${picker(true)}</div><div class="page-context"><span>${h(moduleName)}</span>${icon('chevron')}<strong>${h(title)}</strong></div><section class="page-heading"><div><h1>${h(title)}</h1><p>${h(description)}</p></div>${isReport?`<div class="page-heading-actions"><button class="btn btn-primary" data-action="export" ${!state.report||state.loading?'disabled':''}>${icon('download')} Ekspor laporan</button></div>`:current==='saved-orders'?'<span class="page-readonly">'+icon('lock')+' Pemantauan pesanan</span>':''}</section>${isReport?`<section class="period-toolbar" aria-label="Filter laporan"><div><span class="period-label">Periode laporan</span><button class="btn btn-secondary period-select" data-action="period" aria-haspopup="dialog">${icon('calendar')}<span>${h(formatRange(state.range))}</span>${icon('down')}</button></div><p>${current==='sales-analysis'?'Cakupan':'Outlet'}: <strong>${h(current==='sales-analysis'&&new URLSearchParams(location.hash.split('?')[1]).get('scope')==='all'?'Semua outlet saya':outletDisplayName(outlet()))}</strong></p></section>`:''}${subscriptionPanel(current)}<div id="page-content">${content}</div><footer class="page-footer"><span>© VORA POS · ${h(outletDisplayName(outlet()))}</span><span>Data tersinkron dari aplikasi kasir</span></footer></main></div>`;
 }
 function loading(message='Memuat data outlet…') { return `<div class="loading-state" role="status"><span class="vora-spinner" aria-hidden="true"></span><strong>${h(message)}</strong><p>Mohon tunggu sebentar.</p></div>`; }
 function errorView(message) { return `<div class="card error-state" role="alert"><h2>Data belum tersedia</h2><p>${h(message)}</p><button class="btn btn-primary" data-action="refresh">Coba lagi</button><button class="btn btn-secondary" data-action="logout">Keluar akun</button></div>`; }
@@ -216,7 +219,10 @@ async function render() {
   try{
     const features=!operationRoutes.has(current)?await loadOutletFeatures(client,selected,scope.signal):null;
     if(current==='commission-report'&&features?.pilot_enabled!==true)throw new Error('Halaman belum tersedia untuk outlet ini.');
-    const value=['promotions','customers'].includes(current)?{outletId:selected.id,featureOwnerId:state.user.id,settings:{outlet_id:selected.id,profile_data:{businessName:selected.businessName}},features:await loadOutletFeatures(client,selected,scope.signal)}:current==='saved-orders'?await loadUnpaidOrders(client,state.user,selected,scope.signal):current==='shift-report'?await loadShiftReportSnapshot(client,state.user,selected,state.range,scope.signal):current==='staff-performance'?await loadStaffPerformance(client,state.user,selected,state.range,features,scope.signal):current==='commission-report'?await loadCommissionReport(client,state.user,selected,state.range,scope.signal):operationRoutes.has(current)?await loadOperations(client,state.user,selected,scope.signal):await loadReport(client,state.user.id,selected,state.range,scope.signal);
+    const eventRegister = current === 'refunds' && new URLSearchParams(location.hash.split('?')[1]).get('tab') !== 'struk';
+    const value=eventRegister ? await loadRefundRegister(client,state.user.id,selected,state.range,scope.signal) : current==='sales-analysis'
+      ? await loadSalesAnalysis(client,state.user.id,selected,state.outlets,state.range,scope.signal,new URLSearchParams(location.hash.split('?')[1]).get('scope')==='all')
+      : ['promotions','customers'].includes(current)?{outletId:selected.id,featureOwnerId:state.user.id,settings:{outlet_id:selected.id,profile_data:{businessName:selected.businessName}},features:await loadOutletFeatures(client,selected,scope.signal)}:current==='saved-orders'?await loadUnpaidOrders(client,state.user,selected,scope.signal):current==='shift-report'?await loadShiftReportSnapshot(client,state.user,selected,state.range,scope.signal):current==='staff-performance'?await loadStaffPerformance(client,state.user,selected,state.range,features,scope.signal):current==='commission-report'?await loadCommissionReport(client,state.user,selected,state.range,scope.signal):operationRoutes.has(current)?await loadOperations(client,state.user,selected,scope.signal):await loadReport(client,state.user.id,selected,state.range,scope.signal);
     if(sequence!==renderSequence||!scope.current()||!validIdentity())return;
     let unitPilot;
     if(operationRoutes.has(current)){
@@ -246,7 +252,7 @@ async function render() {
     state.commissionEnabled=(operationRoutes.has(current)?state.data?.features?.staff_commissions:features?.staff_commissions)===true;
     state.loading=false;
     const tab=new URLSearchParams(location.hash.split('?')[1]||'').get('tab');
-    const content=current==='shift-report'?renderShiftReport(state.report,{outlet:selected,range:state.range}):current==='customers'?customerDirectoryShell():current==='tax-report'?renderTaxReport(state.report,{outlet:selected,range:state.range}):current==='promotions'?promotionsShell():current==='saved-orders'?renderUnpaidOrders(state.unpaid):current==='staff-performance'?renderStaffPerformance(state.report):current==='commission-report'?renderCommissionReport(state.report,{outlet:selected}):operationRoutes.has(current)?renderOperations(current,{tab,data:state.data,outlet:selected,unitPilot}):renderReport(current,{report:state.report,outlet:selected,range:state.range,commissionPilotEnabled:state.commissionPilotEnabled});
+    const content=current==='sales-analysis'?renderSalesAnalysis(state.report,state.outlets.length):current==='shift-report'?renderShiftReport(state.report,{outlet:selected,range:state.range}):current==='customers'?customerDirectoryShell():current==='tax-report'?renderTaxReport(state.report,{outlet:selected,range:state.range}):current==='promotions'?promotionsShell():current==='saved-orders'?renderUnpaidOrders(state.unpaid):current==='staff-performance'?renderStaffPerformance(state.report):current==='commission-report'?renderCommissionReport(state.report,{outlet:selected}):operationRoutes.has(current)?renderOperations(current,{tab,data:state.data,outlet:selected,unitPilot}):renderReport(current,{report:state.report,outlet:selected,range:state.range,commissionPilotEnabled:state.commissionPilotEnabled});
     app.innerHTML=shell(current,content);syncMenuAccess();
     const api=commonApi(sequence,scope.signal);
     if(unitPilot)api.unitPilot=unitPilot;
@@ -280,6 +286,9 @@ function printSnapshot(options) {
 }
 window.addEventListener('afterprint',clearPrintSnapshot);
 function exportReport() {
+  openReportExport(false);
+}
+function openReportExport(entirePeriod) {
   if(!state.report||state.loading||state.error)return;
   const current=route(),report=state.report,selected=outlet(),range={...state.range};
   if(current==='shift-report')return exportShiftReport(report,selected);
@@ -287,10 +296,17 @@ function exportReport() {
   if(current==='commission-report')return exportCommissionReport(report,selected);
   if(current==='staff-performance')return exportStaffPerformance(report,selected);
   const sequence=renderSequence,validIdentity=identity.capture();
-  const el=modal({title:'Ekspor laporan',description:`${outletDisplayName(selected)} · ${range.start} – ${range.end}`,content:'<p>Excel dan PDF memuat seluruh catatan pada periode serta outlet terpilih, termasuk baris yang tidak terlihat pada halaman tabel. Pencarian tabel tidak membatasi ekspor ini.</p><p>Untuk PDF, pilih <strong>Simpan sebagai PDF</strong> pada dialog cetak browser.</p><p id="report-export-status" role="status">Menyiapkan file Excel…</p>',footer:'<button class="btn btn-secondary" id="export-print">Simpan PDF</button><span id="report-xlsx-download"></span>'});
-  const signal=modalCleanup.signal,valid=()=>!signal.aborted&&el.isConnected&&validIdentity()&&sequence===renderSequence&&state.report===report&&state.outletId===selected.id&&route()===current&&state.range.start===range.start&&state.range.end===range.end&&!state.loading&&!state.error;
-  el.querySelector('#export-print').addEventListener('click',()=>{if(!valid())return;closeModal();printSnapshot({view:current,report,outlet:selected,range});},{signal});
-  void createReportWorkbook({view:current,report,outlet:selected,range,generatedAt:new Date().toISOString()}).then(bytes=>{
+  const salesFilters=current==='sales'?(entirePeriod?{}:readSalesFilters(document.querySelector('#page-content'))):undefined;
+  const scopeOptions={view:current,report,outlet:selected,range,...(salesFilters?{salesFilters}:{})};
+  const allSales='Excel dan PDF memuat seluruh catatan pada periode serta outlet terpilih, termasuk baris yang tidak terlihat pada halaman tabel. Pencarian tabel tidak membatasi ekspor ini.';
+  const scopeLabel=current==='sales-analysis'?report.scopeName:outletDisplayName(selected);
+  const scopeText=current==='sales-analysis'?'Excel dan PDF memuat periode terpilih, periode pembanding, dan rincian sesuai cakupan analisis.':salesFilters&&!entirePeriod?'Excel dan PDF memuat seluruh catatan yang cocok dengan filter penjualan, termasuk semua halaman.':allSales;
+  const switchScope=current==='sales'?`<button type="button" class="btn btn-secondary" id="switch-export-scope">${entirePeriod?'Kembali ke hasil filter':'Ekspor seluruh periode'}</button>`:'';
+  const el=modal({title:'Ekspor laporan',description:`${scopeLabel} · ${range.start} – ${range.end}`,content:'<p>'+scopeText+'</p>'+switchScope+'<p>Untuk PDF, pilih <strong>Simpan sebagai PDF</strong> pada dialog cetak browser.</p><p id="report-export-status" role="status">Menyiapkan file Excel…</p>',footer:'<button class="btn btn-secondary" id="export-print">Simpan PDF</button><span id="report-xlsx-download"></span>'});
+  const signal=modalCleanup.signal,valid=()=>!signal.aborted&&el.isConnected&&validIdentity()&&sequence===renderSequence&&state.report===report&&state.outletId===selected.id&&route()===current&&(current!=='sales-analysis'||report.all===(new URLSearchParams(location.hash.split('?')[1]).get('scope')==='all'))&&(current!=='refunds'||Boolean(report.refundEvents)===(new URLSearchParams(location.hash.split('?')[1]).get('tab')!=='struk'))&&state.range.start===range.start&&state.range.end===range.end&&!state.loading&&!state.error;
+  el.querySelector('#switch-export-scope')?.addEventListener('click',()=>{if(valid())openReportExport(!entirePeriod);},{signal});
+  el.querySelector('#export-print').addEventListener('click',()=>{if(!valid())return;closeModal();printSnapshot(scopeOptions);},{signal});
+  void createReportWorkbook({...scopeOptions,generatedAt:new Date().toISOString()}).then(bytes=>{
     if(!valid())return;
     const url=URL.createObjectURL(new Blob([bytes],{type:REPORT_XLSX_MIME}));let downloaded=false;
     signal.addEventListener('abort',()=>{if(downloaded)setTimeout(()=>URL.revokeObjectURL(url),60000);else URL.revokeObjectURL(url);},{once:true});

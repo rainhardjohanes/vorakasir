@@ -198,7 +198,7 @@ function safeXml(bytes, name) {
     }
   }
 }
-function checkZip(bytes, Inflate) {
+function checkZip(bytes, Inflate, inspectXml = safeXml) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let end = -1;
   for (let offset = bytes.length - 22; offset >= Math.max(0, bytes.length - 65557); offset--) {
@@ -254,11 +254,27 @@ function checkZip(bytes, Inflate) {
       for (const chunk of chunks) { content.set(chunk, written); written += chunk.length; }
     }
     if (crc32(content) !== expectedCrc) throw zipError();
-    if (name.endsWith('.xml') || name.endsWith('.rels')) safeXml(content, name);
+    if (name.endsWith('.xml') || name.endsWith('.rels')) inspectXml(content, name);
     offset = next;
   }
   ranges.sort((a, b) => a[0] - b[0]);
   if (ranges.some((range, index) => index && range[0] < ranges[index - 1][1]) || offset !== end || !files.has('[content_types].xml') || !files.has('xl/workbook.xml')) throw zipError();
+}
+
+// The migration preview reads literal cell values only. Never feed foreign formulas,
+// relationships, or validation ranges to the editable workbook/normal import.
+export async function readMigrationXmlParts(input) {
+  const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
+  if (bytes.length < 22 || bytes.length > PRODUCT_WORKBOOK_LIMITS.fileBytes) throw message('Gunakan file .xlsx maksimal 5 MB.');
+  const parts = new Map();
+  const { Inflate } = await loadEngine();
+  checkZip(bytes, Inflate, (content, name) => {
+    if (!/^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/sheet[0-9]+\.xml)$/.test(name)) return;
+    const xml = textDecoder.decode(content);
+    if (/<!\s*(DOCTYPE|ENTITY)|\0/i.test(xml)) throw zipError();
+    parts.set(name, xml);
+  });
+  return parts;
 }
 
 function simpleCell(cell) {

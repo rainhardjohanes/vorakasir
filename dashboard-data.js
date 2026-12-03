@@ -1,7 +1,8 @@
+import { summarizeProducts } from '/dashboard-product-sales-report.js';
 import { applyHistoricalReportCompatibility } from '/dashboard-historical-reports.js';
 import { calculateProfitLoss } from '/dashboard-lib-profitLoss.js';
 import { summarizeExpenses } from '/dashboard-lib-businessExpenses.js';
-import { netSaleAmount, refundAmount, remainingLineQty } from '/dashboard-lib-refundReports.js';
+import { netSaleAmount, refundAmount } from '/dashboard-lib-refundReports.js';
 import { resolveCashOutTimezone, summarizeManualCashOut } from '/dashboard-manual-cash-out.js';
 
 export const PAGE_SIZE = 500;
@@ -101,7 +102,7 @@ export function summarizeReport(sales, logs, expenses, outletId, range, _reserve
   const finance = calculateProfitLoss(sales, logs);
   const expense = summarizeExpenses(expenses, outletId, range);
   const manualCashOut = summarizeManualCashOut(expenses, outletId, range, timeZone);
-  const days = new Map(), methods = new Map(), cashiers = new Map(), orderTypes = new Map(), products = new Map();
+  const days = new Map(), methods = new Map(), cashiers = new Map(), orderTypes = new Map();
   const group = (map, name, sale, net) => {
     const item = map.get(name) || { name, count: 0, gross: 0, refund: 0, net: 0, mdr: 0 };
     item.count++; item.gross += Number(sale.total) || 0; item.refund += refundAmount(sale, logs) ?? 0;
@@ -115,18 +116,13 @@ export function summarizeReport(sales, logs, expenses, outletId, range, _reserve
     group(methods, sale.method || 'Belum tercatat', sale, net);
     group(cashiers, sale.cashier || 'Belum tercatat', sale, net);
     group(orderTypes, sale.table_type || 'Belum tercatat', sale, net);
-    for (const [index, item] of (sale.cart_data || []).entries()) {
-      if (item.isPayment) continue;
-      const qty = remainingLineQty(sale, index), key = JSON.stringify([item.id, item.name]);
-      const product = products.get(key) || { name: item.name || 'Produk', category: item.category || 'Tanpa kategori', qty: 0, amount: 0 };
-      product.qty += qty; product.amount += Number(item.price || 0) * qty; products.set(key, product);
-    }
+
   }
   const ranked = map => [...map.values()].sort((a, b) => b.net - a.net || a.name.localeCompare(b.name));
   return applyHistoricalReportCompatibility({ sales: [...sales].sort((a, b) => `${b.date} ${b.time} ${b.id}`.localeCompare(`${a.date} ${a.time} ${a.id}`)), logs,
     finance, expense, manualCashOut, operatingProfit: finance.contribution === null ? null : finance.contribution - expense.total,
     days: [...days].map(([date, value]) => ({ date, ...value })), methods: ranked(methods), cashiers: ranked(cashiers), orderTypes: ranked(orderTypes),
-    products: [...products.values()].filter(p => p.qty > 0).sort((a, b) => b.qty - a.qty || b.amount - a.amount),
+    products: summarizeProducts(sales, logs),
     refunds: sales.filter(s => ['REFUNDED', 'PARTIAL_REFUND'].includes(s.status) || Number(s.refunded_amount) > 0),
     range: { ...range }, outletId, loadedAt: new Date().toISOString() });
 }

@@ -1,16 +1,17 @@
+import { salesAnalysisExport } from '/dashboard-sales-analysis.js';
 import { normalizeReceiptDetails } from '/dashboard-receipt-details.js';
 import { receiptIdentity } from '/dashboard-lib-importedHistory.js';
-import { reportExportRows, reportAvailabilityNotes } from '/dashboard-reports.js';
+import { reportExportRows, reportAvailabilityNotes, salesReportScope } from '/dashboard-reports.js';
 import { outletDisplayName, validateRange } from '/dashboard-data.js';
 
 let enginePromise;
 const loadEngine = () => enginePromise ||= import('/dashboard-vendor-excel-workbook.js');
 export const REPORT_XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 export const REPORT_EXPORT_LIMIT = 50000;
-const titles = Object.freeze({ overview: 'Ringkasan dan transaksi', reports: 'Seluruh transaksi', sales: 'Laporan penjualan', profit: 'Laba & rugi', 'product-report': 'Penjualan per produk', payments: 'Metode pembayaran', 'staff-report': 'Penjualan per kasir', refunds: 'Refund & pembatalan', expenses: 'Pengeluaran usaha' });
+const titles = Object.freeze({ 'sales-analysis':'Analisis penjualan', overview: 'Ringkasan dan transaksi', reports: 'Seluruh transaksi', sales: 'Laporan penjualan', profit: 'Laba & rugi', 'product-report': 'Penjualan per produk', payments: 'Metode pembayaran', 'staff-report': 'Penjualan per kasir', refunds: 'Refund & pembatalan', expenses: 'Pengeluaran usaha' });
 const colors = { ink: 'FF18372B', green: 'FF17664C', pale: 'FFF0F7F2', line: 'FFD6E4DC', white: 'FFFFFFFF', muted: 'FF52645B' };
 const amountFormat = '"Rp "#,##0.00;[Red]("Rp "#,##0.00);"Rp "0.00';
-const moneyColumns = new Set(['Nominal IDR', 'Nilai item sebelum diskon dan pajak struk', 'Nilai struk sebelum refund', 'Refund', 'Penerimaan bersih', 'Rata-rata penerimaan per struk', 'MDR', 'Total struk', 'Penerimaan tersisa', 'Subtotal', 'Diskon', 'Pajak', 'Layanan', 'Surcharge']);
+const moneyColumns = new Set(['Nominal log yang perlu diperiksa', 'Nilai VOID', 'Penjualan neto produk', 'HPP neto struk', 'Laba kotor struk', 'Nominal IDR', 'Nilai item sebelum diskon dan pajak struk', 'Nilai struk sebelum refund', 'Refund', 'Penerimaan bersih', 'Rata-rata penerimaan per struk', 'MDR', 'Total struk', 'Penerimaan tersisa', 'Subtotal', 'Diskon', 'Pajak', 'Layanan', 'Surcharge']);
 const transactionViews = new Set(['overview', 'reports', 'sales', 'refunds']);
 const itemHeaders = ['No. struk', 'ID transaksi', 'Tanggal usaha', 'Waktu struk', 'Kasir', 'Pelanggan', 'Telepon pelanggan', 'Alamat pelanggan', 'No. order', 'Pemesan', 'Catatan pesanan', 'Baris struk', 'Jenis baris', 'Produk / layanan', 'Kategori', 'SKU', 'Satuan', 'Qty pada struk', 'Qty refund', 'Qty tersisa', 'Harga / item', 'Nilai item', 'Staf pelaksana', 'Catatan item', 'Ekstra tercatat', 'Kelompok harga', 'Harga normal tercatat', 'Harga referensi nego', 'Harga minimum nego', 'Batas nego (%)', 'Harga nego tercatat', 'Jenis pembayaran', 'ID order pembayaran', 'Pokok pembayaran tercatat', 'Nilai order tercatat', 'Struk pembayaran sebelumnya'];
 const itemMoneyHeaders = new Set(['Harga / item', 'Nilai item', 'Harga normal tercatat', 'Harga referensi nego', 'Harga minimum nego', 'Harga nego tercatat', 'Pokok pembayaran tercatat', 'Nilai order tercatat']);
@@ -31,12 +32,18 @@ function scalar(value) {
   // whitespace. Never accept formula / hyperlink objects from report values.
   return text(value);
 }
-function validateScope(report, outlet, range) {
+function validateScope(report, outlet, range, view) {
   if (!outlet?.id || !report || report.outletId !== outlet.id) throw new TypeError('Laporan tidak sesuai outlet terpilih. Muat ulang laporan.');
   validateRange(range);
   if (range.start !== report.range?.start || range.end !== report.range?.end) throw new TypeError('Periode laporan berubah. Muat ulang sebelum mengekspor.');
-  for (const key of ['sales', 'logs', 'refunds']) {
+  const eventView = view === 'refunds' && Array.isArray(report.refundEvents);
+  for (const key of eventView ? ['sales', 'logs', 'refundEvents'] : ['sales', 'logs', 'refunds']) {
     if (!Array.isArray(report[key]) || report[key].some(row => !row || row.outlet_id !== outlet.id)) throw new TypeError('Data lintas outlet ditolak. Muat ulang laporan.');
+  }
+  if (eventView) {
+    if (report.refundEvents.some(row => !row.id || typeof row.date !== 'string' || row.date < range.start || row.date > range.end))
+      throw new TypeError('Tanggal kejadian tidak sesuai periode laporan.');
+    return;
   }
   if (!Array.isArray(report.expense?.expenses) || report.expense.expenses.some(row => !row?.record || row.record.outlet_id !== outlet.id)) throw new TypeError('Biaya tidak sesuai outlet terpilih. Muat ulang laporan.');
   const manualRows = report.manualCashOut?.rows ?? [];
@@ -44,7 +51,7 @@ function validateScope(report, outlet, range) {
 }
 
 function receiptItemDetails(view, report) {
-  if (!transactionViews.has(view)) return null;
+  if (!transactionViews.has(view) || (view === 'refunds' && report.refundEvents)) return null;
   const refundIds = new Set(report.refunds.map(sale => sale.id));
   const sales = view === 'refunds' ? report.sales.filter(sale => refundIds.has(sale.id)) : report.sales;
   const rows = [];
@@ -76,28 +83,42 @@ function receiptItemDetails(view, report) {
 const numberText = value => Number(value).toLocaleString('id-ID', { maximumFractionDigits: 20 });
 
 /** Pure full-period export model; screen search and pagination do not truncate it. */
-export function reportWorkbookModel({ view, report, outlet, range = report?.range, generatedAt = new Date().toISOString(), timeZone } = {}) {
+export function reportWorkbookModel({ view, report, salesFilters, outlet, range = report?.range, generatedAt = new Date().toISOString(), timeZone } = {}) {
   if (!Object.hasOwn(titles, view)) throw new TypeError('Jenis laporan tidak didukung untuk ekspor ini.');
-  validateScope(report, outlet, range);
+  if (view !== 'sales-analysis') validateScope(report, outlet, range, view);
+  else validateRange(range);
+  if (view === 'sales' && salesFilters) report = salesReportScope(report, salesFilters);
   const generated = new Date(generatedAt);
   if (!Number.isFinite(generated.getTime())) throw new TypeError('Waktu pembuatan laporan tidak valid.');
   const zone = timeZone || outlet.timezone || outlet.time_zone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   let generatedLabel;
   try { generatedLabel = new Intl.DateTimeFormat('id-ID', { timeZone: zone, dateStyle: 'long', timeStyle: 'medium', hourCycle: 'h23' }).format(generated); }
   catch { throw new TypeError('Zona waktu laporan tidak valid.'); }
+  if (view === 'sales-analysis') {
+    const detail = salesAnalysisExport(report,outlet,range);
+    if (detail.rows.length > REPORT_EXPORT_LIMIT) throw new TypeError('Laporan melebihi 50.000 baris. Pilih periode lebih pendek.');
+    return {view,title:titles[view],outletId:outlet.id,range:{...range},generatedAt:generated.toISOString(),
+      generatedLabel,timeZone:zone,...detail,rows:detail.rows.map(row=>row.map(scalar))};
+  }
   const rawRows = reportExportRows(view, report);
   if (rawRows.length - 1 > REPORT_EXPORT_LIMIT) throw new TypeError('Laporan melebihi 50.000 baris. Pilih periode lebih pendek; ekspor tidak dipotong.');
   const [headers, ...rows] = rawRows.map(row => row.map(scalar));
   if (!headers?.length || rows.some(row => row.length > headers.length)) throw new TypeError('Kolom laporan tidak sesuai. Muat ulang sebelum mengekspor.');
   const notes = [
-    'Seluruh catatan periode ini disertakan; pencarian dan halaman tabel tidak membatasi ekspor.',
-    'Data hanya mencakup catatan tersinkron. Tanggal usaha mengikuti tanggal pada struk.',
+    report.salesScope ? `Cakupan: ${report.salesScope.label}. Semua halaman hasil disertakan.` :
+      'Seluruh catatan periode ini disertakan; pencarian dan halaman tabel tidak membatasi ekspor.',
+    view === 'refunds' && report.refundEvents ? 'Periode mengikuti tanggal kejadian di kasir. Refund dan nilai VOID ditampilkan terpisah.' : 'Data hanya mencakup catatan tersinkron. Tanggal usaha mengikuti tanggal pada struk.',
     '— berarti data belum tersedia atau tidak berlaku; bukan angka nol.',
   ];
   notes.push(...reportAvailabilityNotes(view, report));
-  if (report.manualCashOut?.rows?.length) notes.push(`Kas keluar manual belum dikategorikan dan tidak termasuk total biaya usaha maupun perhitungan laba. Sebagian kas keluar dapat berupa penarikan uang owner. Tanggal kas keluar mengikuti zona waktu outlet ${report.manualCashOut.timeZone || zone}. Rincian lengkap ada pada laporan Biaya usaha.`);
+  if (view !== 'sales' && report.manualCashOut?.rows?.length) notes.push(`Kas keluar manual belum dikategorikan dan tidak termasuk total biaya usaha maupun perhitungan laba. Sebagian kas keluar dapat berupa penarikan uang owner. Tanggal kas keluar mengikuti zona waktu outlet ${report.manualCashOut.timeZone || zone}. Rincian lengkap ada pada laporan Biaya usaha.`);
+  if (report.salesScope) {
+    const totals = report.salesScope.totals;
+    const rupiah = amount => amount === null ? '—' : `Rp ${amount.toLocaleString('id-ID')}`;
+    notes.push(`${totals.count} struk · Total struk ${rupiah(totals.receipts)} · Refund ${rupiah(totals.refunds)} · Penerimaan bersih ${rupiah(totals.net)}`);
+  }
   const itemDetails = receiptItemDetails(view, report);
-  return { view, title: titles[view], outletId: outlet.id, outletName: text(outletDisplayName(outlet)), range: { ...range }, generatedAt: generated.toISOString(), generatedLabel, timeZone: zone, headers, rows, notes, itemDetails, moneyColumns: headers.map(header => moneyColumns.has(header)) };
+  return { view, scopeLabel: report.salesScope?.label || 'seluruh periode', title: titles[view], outletId: outlet.id, outletName: text(outletDisplayName(outlet)), range: { ...range }, generatedAt: generated.toISOString(), generatedLabel, timeZone: zone, headers, rows, notes, itemDetails, moneyColumns: headers.map(header => moneyColumns.has(header)) };
 }
 
 function merged(sheet, rowIndex, endColumn, value, { size = 11, bold = false, color = colors.ink, height = 24, fill } = {}) {
@@ -121,7 +142,7 @@ function addItemDetailSheet(workbook, model) {
   merged(sheet, 3, lastColumn, `Outlet: ${model.outletName}`);
   merged(sheet, 4, lastColumn, `Periode usaha: ${model.range.start} s.d. ${model.range.end}`);
   merged(sheet, 5, lastColumn, `Dibuat: ${model.generatedLabel} (${model.timeZone})`);
-  merged(sheet, 6, lastColumn, `Cakupan: seluruh periode · ${detail.rows.length.toLocaleString('id-ID')} baris item dan penyesuaian`, { color: colors.muted });
+  merged(sheet, 6, lastColumn, `Cakupan: ${model.scopeLabel} · ${detail.rows.length.toLocaleString('id-ID')} baris item dan penyesuaian`, { color: colors.muted });
   merged(sheet, 7, lastColumn, 'Rincian transaksi; nilai item dan penyesuaian bukan tambahan penerimaan.', { color: colors.muted });
   const header = sheet.getRow(9); header.values = detail.headers; header.height = 38;
   header.eachCell(cell => {
@@ -170,7 +191,7 @@ export async function createReportWorkbook(options) {
   merged(sheet, 3, lastColumn, `Outlet: ${model.outletName}`);
   merged(sheet, 4, lastColumn, `Periode usaha: ${model.range.start} s.d. ${model.range.end}`);
   merged(sheet, 5, lastColumn, `Dibuat: ${model.generatedLabel} (${model.timeZone})`);
-  merged(sheet, 6, lastColumn, `Cakupan: seluruh periode · ${model.rows.filter(row => row.length).length.toLocaleString('id-ID')} baris`, { color: colors.muted });
+  merged(sheet, 6, lastColumn, `Cakupan: ${model.scopeLabel} · ${model.rows.filter(row => row.length).length.toLocaleString('id-ID')} baris`, { color: colors.muted });
   merged(sheet, 7, lastColumn, model.notes[2], { color: colors.muted });
   const headerIndex = 9;
   const header = sheet.getRow(headerIndex);

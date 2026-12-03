@@ -1,4 +1,5 @@
 import { icon, escape as h } from '/dashboard-icons.js';
+import { orderTraceControl, bindOrderPaymentTrace } from '/dashboard-order-payment-trace.js';
 import { buildUnpaidOrdersModel } from '/dashboard-unpaid-orders-model.js';
 
 const money=value=>value!==null&&value!==undefined&&Number.isFinite(Number(value))?`Rp ${Number(value).toLocaleString('id-ID',{maximumFractionDigits:2})}`:'Belum tersedia';
@@ -34,7 +35,7 @@ export function bindUnpaidOrders(container,api){
  container.addEventListener('click',event=>{
   if(!valid())return;
   const detail=event.target.closest?.('[data-unpaid-detail]');
-  if(detail){const row=api.unpaid.orders.find(row=>row.id===detail.dataset.unpaidDetail);if(!row||row.outletId!==api.outlet.id)return;api.modal({title:'Rincian pesanan tersimpan',description:row.reference,content:unpaidOrderDetail(row),footer:'<button type="button" class="btn btn-primary" data-close-modal>Tutup rincian</button>'});return;}
+  if(detail){const row=api.unpaid.orders.find(row=>row.id===detail.dataset.unpaidDetail);if(!row||row.outletId!==api.outlet.id)return;const panel=api.modal({title:'Rincian pesanan tersimpan',description:row.reference,content:unpaidOrderDetail(row)+orderTraceControl,footer:'<button type="button" class="btn btn-primary" data-close-modal>Tutup rincian</button>'});bindOrderPaymentTrace(panel,api,{outletId:row.outletId,orderId:row.id,reference:row.referenceKind==='number'?row.reference:null});return;}
   const page=event.target.closest?.('[data-unpaid-page]');if(page&&!page.disabled){const value=Number(page.dataset.unpaidPage);if(Number.isSafeInteger(value)&&value>=1){filters.page=value;paint();}return;}
   if(event.target.closest?.('[data-unpaid-reset]')){Object.assign(filters,{query:'',paymentState:'all',sort:'newest',dateFrom:'',dateUntil:'',page:1});for(const field of container.querySelectorAll('[data-unpaid-filter]'))field.value=filters[field.dataset.unpaidFilter];paint();}
  },{signal});

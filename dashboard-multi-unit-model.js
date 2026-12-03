@@ -7,7 +7,7 @@ export function unitEditorAllowed(data, outletId, productId) {
   return !!outletId && data?.outletId===outletId && setup?.outlet_id===outletId && multiUnitEnabled(setup) &&
     Array.isArray(setup.items) && setup.items.some(item=>item.product_id===productId && item.is_sellable===true);
 }
-export function unitEditorContext(data, product) {
+export function unitEditorContext(data, product, {readOnlyIndex=false}={}) {
   if (!unitEditorAllowed(data, data?.outletId, product?.id) || product.outlet_id!==data.outletId) throw new Error('Multi satuan belum tersedia untuk produk dan outlet ini. Produk lama tetap memakai satuan semula.');
   const setup=data.inventorySetup,item=setup.items.find(row=>row.product_id===product.id);
   const units=normalizeUnitRegistry(setup.units),catalog=(data.multiUnitCatalogs||[]).find(row=>row.product_id===product.id) || {
@@ -15,7 +15,7 @@ export function unitEditorContext(data, product) {
     options:[{unit_id:item.base_unit_id,price:Number(product.price),sku:product.sku||'',min_qty:'1.000000',step_qty:'1.000000',group_prices:(data.unitBaseGroupPrices||[]).filter(row=>row.product_id===product.id).map(row=>({price_group_id:row.price_group_id,price:Number(row.price)}))}]
   };
   return {product:clone(product),item:clone(item),units:clone(units),catalog:clone(catalog),priceGroups:clone(data.priceGroups||[]),
-    allCatalogs:clone(data.multiUnitCatalogs||[]),allProducts:clone(data.products||[]),configVersion:setup.config_version,outletId:data.outletId};
+    allCatalogs:readOnlyIndex?(data.multiUnitCatalogs||[]):clone(data.multiUnitCatalogs||[]),allProducts:readOnlyIndex?(data.products||[]):clone(data.products||[]),configVersion:setup.config_version,outletId:data.outletId};
 }
 function errorAt(index, field, message) { const error=new Error(`Satuan baris ${index+1} · ${field}: ${message}`);error.field=field;error.row=index;throw error; }
 /** Persist factor and price together through an injected atomic owner command, never direct table writes. */

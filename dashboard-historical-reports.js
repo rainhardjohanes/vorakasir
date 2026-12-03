@@ -1,7 +1,7 @@
 // Read-only report compatibility for explicitly marked imported receipts.
 // No database, network, transactional mutations, or current pricing.
-import { refundAmount, remainingLineQty } from '/dashboard-lib-refundReports.js';
-import { historicalTenderSnapshot, isImportedHistory, importedRefundAmount, receiptLineTotal } from '/dashboard-lib-importedHistory.js';
+import { refundAmount } from '/dashboard-lib-refundReports.js';
+import { historicalTenderSnapshot, isImportedHistory, importedRefundAmount } from '/dashboard-lib-importedHistory.js';
 export { historicalTenderSnapshot } from '/dashboard-lib-importedHistory.js';
 
 const known = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
@@ -18,7 +18,7 @@ export function applyHistoricalReportCompatibility(report) {
   if(!report || !Array.isArray(report.sales) || !report.outletId) throw Error('Report with outlet scope required');
   if(report.sales.some(s=>s.outlet_id!==report.outletId) || (report.logs||[]).some(s=>s.outlet_id!==report.outletId)) throw Error('Data lintas outlet ditolak.');
   if(!report.sales.some(hasMarker)) return report;
-  const logs=report.logs||[],methods=new Map(),cashiers=new Map(),orderTypes=new Map(),products=new Map();
+  const logs=report.logs||[],methods=new Map(),cashiers=new Map(),orderTypes=new Map();
   const days=new Map(report.days.map(day=>[day.date,{date:day.date,count:0,gross:0,net:0,unknownNetCount:0}]));
   const notices=new Set(),states=[];
   let unknownCostCount=0,unknownRefundCount=0,invalidCount=0,importedCount=0,unknownMdrCount=0,unknownSurchargeCount=0;
@@ -60,15 +60,6 @@ export function applyHistoricalReportCompatibility(report) {
         group(methods,tender.name,sale,tender.principal,attributedRefund,attributedMdr);
       }
     }
-    for(const [index,line] of cart(sale).entries()){
-      if(line.isPayment)continue;
-      const key=JSON.stringify([line.id,line.name]),row=products.get(key)||{name:line.name||'Produk',category:line.category||'Tanpa kategori',qty:0,amount:0,recordedQty:0,recordedAmount:0,unknownQuantityCount:0};
-      const recordedQty=money(line.qty)?Number(line.qty):null,recordedAmount=isHistory?receiptLineTotal(sale,line):known(recordedQty)&&money(line.price)?recordedQty*Number(line.price):null;
-      const qty=refund===null?null:remainingLineQty(sale,index),amount=refund===null?null:isHistory?recordedAmount:known(qty)&&money(line.price)?qty*Number(line.price):null;
-      row.qty=nullableAdd(row.qty,qty);row.amount=nullableAdd(row.amount,amount);
-      row.recordedQty=nullableAdd(row.recordedQty,recordedQty);row.recordedAmount=nullableAdd(row.recordedAmount,recordedAmount);
-      if(qty===null)row.unknownQuantityCount++;products.set(key,row);
-    }
     states.push({id:sale.id,kind:snapshot.kind,net,refund,statusLabel:isHistory&&refund===null?'Riwayat · refund belum terverifikasi':null});
   }
   const finance={...report.finance,issues:[...report.finance.issues]},knownFinance={...report.finance};
@@ -86,7 +77,6 @@ export function applyHistoricalReportCompatibility(report) {
   const ranked=map=>[...map.values()].map(({_receipts,...row})=>row).sort((a,b)=>(known(b.net)?b.net:-1)-(known(a.net)?a.net:-1)||b.gross-a.gross||a.name.localeCompare(b.name));
   const paymentNetUnknown=[...methods.values()].some(row=>row.net===null);
   return {...report,finance,operatingProfit:profitReady?report.operatingProfit:null,days:[...days.values()],methods:ranked(methods),cashiers:ranked(cashiers),orderTypes:ranked(orderTypes),
-    products:[...products.values()].filter(row=>row.recordedQty>0).sort((a,b)=>b.recordedQty-a.recordedQty||a.name.localeCompare(b.name)),
     historicalCompatibility:{version:1,importedCount,invalidCount,unknownCostCount,unknownRefundCount,unknownMdrCount,unknownSurchargeCount,
       paymentChartMetric:paymentNetUnknown?'gross':'net',paymentChartLabel:paymentNetUnknown?'Pembayaran pada struk sebelum refund':'Penerimaan setelah refund',
       methodCountLabel:'Struk yang memakai metode',methodCountNote:'Satu struk dapat memakai lebih dari satu metode pembayaran.',

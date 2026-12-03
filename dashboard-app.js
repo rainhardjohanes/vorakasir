@@ -25,7 +25,7 @@ import { createAuthStorage, finishAuthLogout } from '/dashboard-auth-session.js'
 import { icon, escape as h } from '/dashboard-icons.js';
 import { renderAuth, bindAuth } from '/dashboard-auth.js';
 import { renderReport, bindReport, reportExportRows } from '/dashboard-reports.js';
-import { loadOperations, renderOperations, bindOperations } from '/dashboard-operations.js';
+import { loadOperations, renderOperations, bindOperations } from '/dashboard-operations.js?v=20261203.mu1';
 import { formatRange, mountDateRange } from '/dashboard-date-range.js';
 import { renderSubscriptionCard } from '/dashboard-subscription.js';
 import { createReportWorkbook, REPORT_XLSX_MIME } from '/dashboard-report-workbook.js';
@@ -218,8 +218,25 @@ async function render() {
     if(current==='commission-report'&&features?.pilot_enabled!==true)throw new Error('Halaman belum tersedia untuk outlet ini.');
     const value=['promotions','customers'].includes(current)?{outletId:selected.id,featureOwnerId:state.user.id,settings:{outlet_id:selected.id,profile_data:{businessName:selected.businessName}},features:await loadOutletFeatures(client,selected,scope.signal)}:current==='saved-orders'?await loadUnpaidOrders(client,state.user,selected,scope.signal):current==='shift-report'?await loadShiftReportSnapshot(client,state.user,selected,state.range,scope.signal):current==='staff-performance'?await loadStaffPerformance(client,state.user,selected,state.range,features,scope.signal):current==='commission-report'?await loadCommissionReport(client,state.user,selected,state.range,scope.signal):operationRoutes.has(current)?await loadOperations(client,state.user,selected,scope.signal):await loadReport(client,state.user.id,selected,state.range,scope.signal);
     if(sequence!==renderSequence||!scope.current()||!validIdentity())return;
+    let unitPilot;
     if(operationRoutes.has(current)){
       if(value.outletId!==selected.id||value.settings?.outlet_id!==selected.id)throw new Error('Data lintas outlet ditolak.');
+      if(current==='products'&&selected.id==='eb6a1e30-bece-4d4d-b450-34086adba759'&&selected.merchant_id===state.user?.id&&selected.is_deleted===false){
+        try {
+          const pilot = await import('/dashboard-multi-unit-pilot.js?v=20261203.mu1');
+          if(sequence!==renderSequence||!scope.current()||!validIdentity())return;
+          const unitData = await pilot.loadMultiUnitOwnerData(client,state.user,selected,value.products,scope.signal);
+          if(sequence!==renderSequence||!scope.current()||!validIdentity())return;
+          Object.assign(value, unitData);
+          if(unitData.inventorySetup){
+            unitPilot=pilot;
+            pilot.enableUnitStyles();
+          }
+        } catch(error) {
+          if(sequence!==renderSequence||!scope.current()||!validIdentity())return;
+          value.multiUnitLoadError='Konfigurasi multi satuan belum dapat dimuat. Muat ulang outlet uji.';
+        }
+      }
       state.data=value;selected.businessName=value.settings.profile_data?.businessName;
     }else if(current==='saved-orders'){
       if(value.outletId!==selected.id)throw new Error('Data lintas outlet ditolak.');
@@ -229,9 +246,10 @@ async function render() {
     state.commissionEnabled=(operationRoutes.has(current)?state.data?.features?.staff_commissions:features?.staff_commissions)===true;
     state.loading=false;
     const tab=new URLSearchParams(location.hash.split('?')[1]||'').get('tab');
-    const content=current==='shift-report'?renderShiftReport(state.report,{outlet:selected,range:state.range}):current==='customers'?customerDirectoryShell():current==='tax-report'?renderTaxReport(state.report,{outlet:selected,range:state.range}):current==='promotions'?promotionsShell():current==='saved-orders'?renderUnpaidOrders(state.unpaid):current==='staff-performance'?renderStaffPerformance(state.report):current==='commission-report'?renderCommissionReport(state.report,{outlet:selected}):operationRoutes.has(current)?renderOperations(current,{tab,data:state.data,outlet:selected}):renderReport(current,{report:state.report,outlet:selected,range:state.range,commissionPilotEnabled:state.commissionPilotEnabled});
+    const content=current==='shift-report'?renderShiftReport(state.report,{outlet:selected,range:state.range}):current==='customers'?customerDirectoryShell():current==='tax-report'?renderTaxReport(state.report,{outlet:selected,range:state.range}):current==='promotions'?promotionsShell():current==='saved-orders'?renderUnpaidOrders(state.unpaid):current==='staff-performance'?renderStaffPerformance(state.report):current==='commission-report'?renderCommissionReport(state.report,{outlet:selected}):operationRoutes.has(current)?renderOperations(current,{tab,data:state.data,outlet:selected,unitPilot}):renderReport(current,{report:state.report,outlet:selected,range:state.range,commissionPilotEnabled:state.commissionPilotEnabled});
     app.innerHTML=shell(current,content);syncMenuAccess();
     const api=commonApi(sequence,scope.signal);
+    if(unitPilot)api.unitPilot=unitPilot;
     cleanupPage=current==='shift-report'?bindShiftReport(document.querySelector('#page-content'),api):current==='customers'?bindCustomers(document.querySelector('#page-content'),api):current==='tax-report'?bindTaxReport(document.querySelector('#page-content'),api):current==='promotions'?mountPromotions(document.querySelector('#page-content'),api):current==='saved-orders'?bindUnpaidOrders(document.querySelector('#page-content'),api):current==='staff-performance'?bindStaffPerformance(document.querySelector('#page-content'),api):current==='commission-report'?bindCommissionReport(document.querySelector('#page-content'),api):operationRoutes.has(current)?bindOperations(document.querySelector('#page-content'),api):bindReport(document.querySelector('#page-content'),api);
   }catch(error){if(sequence!==renderSequence||!scope.current()||!validIdentity())return;state.loading=false;state.error=safeError(error);app.innerHTML=shell(current,errorView(state.error));syncMenuAccess();}
 }

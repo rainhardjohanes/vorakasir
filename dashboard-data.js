@@ -124,7 +124,7 @@ export function summarizeReport(sales, logs, expenses, outletId, range, _reserve
   }
   const ranked = map => [...map.values()].sort((a, b) => b.net - a.net || a.name.localeCompare(b.name));
   return applyHistoricalReportCompatibility({ sales: [...sales].sort((a, b) => `${b.date} ${b.time} ${b.id}`.localeCompare(`${a.date} ${a.time} ${a.id}`)), logs,
-    finance, expense, manualCashOut, operatingProfit: finance.contribution - expense.total,
+    finance, expense, manualCashOut, operatingProfit: finance.contribution === null ? null : finance.contribution - expense.total,
     days: [...days].map(([date, value]) => ({ date, ...value })), methods: ranked(methods), cashiers: ranked(cashiers), orderTypes: ranked(orderTypes),
     products: [...products.values()].filter(p => p.qty > 0).sort((a, b) => b.qty - a.qty || b.amount - a.amount),
     refunds: sales.filter(s => ['REFUNDED', 'PARTIAL_REFUND'].includes(s.status) || Number(s.refunded_amount) > 0),

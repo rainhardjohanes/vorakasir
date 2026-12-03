@@ -93,3 +93,42 @@ export function unitEditorRows(context){
 export function hierarchyPreviewRows(rows,units){
  return rows.map((row,index)=>{try{const hierarchy=buildUnitHierarchy(rows.slice(0,index+1).map((r,i)=>({unit_id:r.unit_id,quantity_in_previous:i===0?'1':parseQuantity(String(r.quantity_in_previous||''),{positive:true})})),units);return {...row,conversion:hierarchy.purchase_units.find(f=>f.unit_id===row.unit_id).conversion};}catch(error){return {...row,conversion:null,hierarchyError:error.message};}});
 }
+
+
+/** Reparent the next tier using the exact factor in the current draft. */
+export function removeUnitTier(rows, index, units) {
+  if (!Number.isInteger(index) || index < 1 || index >= rows.length) {
+    throw new Error('Pilih tingkat kemasan yang akan dihapus. Satuan dasar wajib dipertahankan.');
+  }
+  const remaining = rows.filter((_, position) => position !== index);
+  if (index === remaining.length) return remaining;
+
+  const before = hierarchyPreviewRows(rows.slice(0, index + 2), units);
+  const child = before[index + 1];
+  if (!child.conversion) {
+    throw new Error('Lengkapi konversi sampai tingkat setelah satuan ini, atau hapus tingkat paling akhir terlebih dahulu.');
+  }
+  const parent = before[index - 1];
+  const ratio = divideInventoryDecimals(child.conversion, parent.conversion);
+  remaining[index] = { ...remaining[index], quantity_in_previous: ratio };
+  // Division rounds to six decimals. Accept the new ratio only if it reconstructs
+  // the original stock quantity exactly and respects the new parent's precision.
+  const rebased = hierarchyPreviewRows(remaining.slice(0, index + 1), units)[index];
+  if (rebased.conversion !== child.conversion) {
+    throw new Error('Tingkat ini masih diperlukan agar konversi kemasan berikutnya tetap tepat. Pertahankan tingkat ini atau ubah susunan kemasannya.');
+  }
+  return remaining;
+}
+
+export function unitConversionChanges(context, draft) {
+  const oldFactors = new Map(context.item.purchase_units.map(row => [row.unit_id, row.conversion]));
+  const newFactors = new Map(draft.item.purchase_units.map(row => [row.unit_id, row.conversion]));
+  const sellingUnits = new Set(draft.catalog.unit_order);
+  const changes = [];
+  for (const { unit_id } of context.catalog.options) {
+    const before = normalizeInventoryDecimal(oldFactors.get(unit_id));
+    const after = sellingUnits.has(unit_id) ? newFactors.get(unit_id) : null;
+    if (before !== after) changes.push({ unit_id, before, after });
+  }
+  return changes;
+}

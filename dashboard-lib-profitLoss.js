@@ -45,9 +45,15 @@ export function calculateProfitLoss(sales, logs = []) {
     subtotal: 0, discount: 0, rounding: 0, tax: 0, service: 0, surcharge: 0,
     revenue: 0, cogs: 0, mdr: 0, grossProfit: 0, contribution: 0, margin: null,
     issues: [], complete: true };
+  let provisionalReceiptCost = false;
   const issues = new Set();
+  let costUnknown = false;
+  function costIssue(message) {
+    costUnknown = true;
+    issues.add(message);
+  }
   for (const sale of sales) {
-    if (!amount(sale.total)) { issues.add('Ada nominal transaksi tidak valid.'); continue; }
+    if (!amount(sale.total)) { costIssue('Ada nominal transaksi tidak valid.'); continue; }
     const total = Number(sale.total);
     const refund = refundAmount(sale, logs);
     if (refund === null) issues.add('Ada refund lama yang perlu direkonsiliasi.');
@@ -68,37 +74,43 @@ export function calculateProfitLoss(sales, logs = []) {
     // Actual MDR charged to merchant is not automatically returned on refund.
     result.mdr += parts.mdr_fee;
     const items = sale.cart_data ?? sale.cartData;
-    if (!Array.isArray(items) || !items.length) issues.add('Ada rincian item transaksi yang belum tersedia.');
+    if (!Array.isArray(items) || !items.length) costIssue('Ada rincian item transaksi yang belum tersedia.');
     const cost = readReceiptCost(items);
     if (cost.kind !== 'legacy') {
       const returned = readCostReturn(Array.isArray(items) ? items : [], sale.refunded_stock_quantities);
-      if (cost.kind === 'invalid' || returned === null) issues.add('Snapshot alokasi HPP atau pengembalian stok tidak valid.');
-      else result.cogs += cost.amount - returned;
-      if (!Number(sale.refund_revision) && ['REFUNDED', 'PARTIAL_REFUND'].includes(sale.status)) issues.add('Pengembalian stok refund lama belum dapat dipastikan.');
+      if (cost.kind === 'invalid' || returned === null) costIssue('Snapshot alokasi HPP atau pengembalian stok tidak valid.');
+      else {
+        result.cogs += cost.amount - returned;
+        if (items.some(item => item._voraInventory?.cost?.provisional === true ||
+            item._voraInventorySettlement?.mode === 'nominal' && !item._voraInventory)) provisionalReceiptCost = true;
+      }
+      if (!Number(sale.refund_revision) && ['REFUNDED', 'PARTIAL_REFUND'].includes(sale.status)) costIssue('Pengembalian stok refund lama belum dapat dipastikan.');
       continue;
     }
     for (const [index, item] of (Array.isArray(items) ? items : []).entries()) {
       if (item.isPayment) {
-        issues.add('Pembayaran nominal terpisah memerlukan rekonsiliasi HPP antarstruk/periode.');
+        costIssue('Pembayaran nominal terpisah memerlukan rekonsiliasi HPP antarstruk/periode.');
         continue;
       }
-      if (!amount(item.buyPrice) || !amount(item.qty)) { issues.add('Ada item tanpa snapshot HPP yang valid.'); continue; }
+      if (!amount(item.buyPrice) || !amount(item.qty)) { costIssue('Ada item tanpa snapshot HPP yang valid.'); continue; }
       if (!Number(sale.refund_revision) && ['REFUNDED', 'PARTIAL_REFUND'].includes(sale.status)) {
-        issues.add('Pengembalian stok refund lama belum dapat dipastikan.');
+        costIssue('Pengembalian stok refund lama belum dapat dipastikan.');
       }
       const returned = Number(sale.refunded_stock_quantities?.[index] ?? 0);
       if (!Number.isFinite(returned) || returned < 0 || returned > Number(item.qty)) {
-        issues.add('Jumlah pengembalian stok perlu diperiksa.'); continue;
+        costIssue('Jumlah pengembalian stok perlu diperiksa.'); continue;
       }
       result.cogs += Number(item.buyPrice) * (Number(item.qty) - returned);
     }
   }
   result.netReceipts = result.receipts - result.refunds;
   result.revenue = result.netReceipts - result.tax - result.service - result.surcharge;
-  result.grossProfit = result.revenue - result.cogs;
-  result.contribution = result.grossProfit - result.mdr;
+  if (costUnknown) result.cogs = null;
+  result.grossProfit = costUnknown ? null : result.revenue - result.cogs;
+  result.contribution = costUnknown ? null : result.grossProfit - result.mdr;
   result.issues = [...issues];
   result.complete = !issues.size;
+  result.costProvisional = provisionalReceiptCost;
   result.margin = result.complete && result.revenue > 0 ? result.contribution / result.revenue * 100 : null;
   if (sales.some(isImportedHistory)) {
     // Keep the established native calculations above, but never expose partial

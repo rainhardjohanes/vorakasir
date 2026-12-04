@@ -4335,9 +4335,344 @@
           "value": "camera=(self), microphone=(), geolocation=()"
         }
       ]
+    },
+    {
+      "source": "/kasir-pancajaya-:asset([^/]+)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'sha256-67fhrP0+BkBqmgGGXTtgiVO/9EQs3QruYNU/7fnRkI8='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://pjycdyrwdcjhxmdjzxto.supabase.co wss://pjycdyrwdcjhxmdjzxto.supabase.co blob: data:; img-src 'self' data: blob: https://pjycdyrwdcjhxmdjzxto.supabase.co; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/kasir/pancajaya/_expo/static/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/kasir/pancajaya/assets/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     }
   ],
   "rewrites": [
+    {
+      "source": "/kasir/pancajaya/\\+not-found.html",
+      "destination": "/kasir-pancajaya-page-1cc53d5c29d9e9d0cec0.html"
+    },
+    {
+      "source": "/kasir/pancajaya/\\+not-found",
+      "destination": "/kasir-pancajaya-page-1cc53d5c29d9e9d0cec0.html"
+    },
+    {
+      "source": "/kasir/pancajaya/\\+not-found/",
+      "destination": "/kasir-pancajaya-page-1cc53d5c29d9e9d0cec0.html"
+    },
+    {
+      "source": "/kasir/pancajaya/_expo/.routes.json",
+      "destination": "/kasir-pancajaya-routes-18234e6b8c5aee837883.json"
+    },
+    {
+      "source": "/kasir/pancajaya/_expo/static/js/web/entry-18b3481a59708677cc48fe34140c962d.js",
+      "destination": "/kasir-pancajaya-entry-18b3481a59708677cc48fe34140c962d-1e74cfecd163e671bf47.js"
+    },
+    {
+      "source": "/kasir/pancajaya/_expo/static/js/web/index-79c04b7f0fd8051b877ee7270fa4269b.js",
+      "destination": "/kasir-pancajaya-index-79c04b7f0fd8051b877ee7270fa4269b-4ec6fa2375d01d2c4715.js"
+    },
+    {
+      "source": "/kasir/pancajaya/_sitemap.html",
+      "destination": "/kasir-pancajaya-page-1cc53d5c29d9e9d0cec0.html"
+    },
+    {
+      "source": "/kasir/pancajaya/_sitemap",
+      "destination": "/kasir-pancajaya-page-1cc53d5c29d9e9d0cec0.html"
+    },
+    {
+      "source": "/kasir/pancajaya/_sitemap/",
+      "destination": "/kasir-pancajaya-page-1cc53d5c29d9e9d0cec0.html"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/@expo-google-fonts/material-symbols/400Regular/MaterialSymbols_400Regular.2b81756ebf253c05d4eb3235002630b9.ttf",
+      "destination": "/kasir-assets-____node_modules-@expo-google-fonts-material-symbols-400Regular-MaterialSymbols_400Regular.2b81756ebf253c05d4eb3235002630b9.ttf"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/arrow_down.017bc6ba3fc25503e5eb5e53826d48a8.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-arrow_down.017bc6ba3fc25503e5eb5e53826d48a8.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/error.d1ea1496f9057eb392d5bbf3732a61b7.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-error.d1ea1496f9057eb392d5bbf3732a61b7.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/file.19eeb73b9593a38f8e9f418337fc7d10.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-file.19eeb73b9593a38f8e9f418337fc7d10.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/forward.d8b800c443b8972542883e0b9de2bdc6.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-forward.d8b800c443b8972542883e0b9de2bdc6.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/pkg.ab19f4cbc543357183a20571f68380a3.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-pkg.ab19f4cbc543357183a20571f68380a3.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/react-navigation/elements/back-icon-mask.0a328cd9c1afd0afe8e3b1ec5165b1b4.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-react-navigation-elements-back-icon-mask.0a328cd9c1afd0afe8e3b1ec5165b1b4.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/react-navigation/elements/back-icon.35ba0eaec5a4f5ed12ca16fabeae451d.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-react-navigation-elements-back-icon.35ba0eaec5a4f5ed12ca16fabeae451d.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-react-navigation-elements-clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@2x.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-react-navigation-elements-clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@2x.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@3x.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-react-navigation-elements-clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@3x.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@4x.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-react-navigation-elements-clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55@4x.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-react-navigation-elements-close-icon.808e1b1b9b53114ec2838071a7e6daa7.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7@2x.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-react-navigation-elements-close-icon.808e1b1b9b53114ec2838071a7e6daa7@2x.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7@3x.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-react-navigation-elements-close-icon.808e1b1b9b53114ec2838071a7e6daa7@3x.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7@4x.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-react-navigation-elements-close-icon.808e1b1b9b53114ec2838071a7e6daa7@4x.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/react-navigation/elements/search-icon.286d67d3f74808a60a78d3ebf1a5fb57.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-react-navigation-elements-search-icon.286d67d3f74808a60a78d3ebf1a5fb57.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/sitemap.412dd9275b6b48ad28f5e3d81bb1f626.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-sitemap.412dd9275b6b48ad28f5e3d81bb1f626.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/expo-router/assets/unmatched.20e71bdf79e3a97bf55fd9e164041578.png",
+      "destination": "/kasir-assets-node_modules-expo-router-assets-unmatched.20e71bdf79e3a97bf55fd9e164041578.png"
+    },
+    {
+      "source": "/kasir/pancajaya/assets/assets/images/vora-logo-transparent.d7cd054dc9159f2788f123e1e310a242.png",
+      "destination": "/kasir-assets-assets-images-vora-logo-transparent.d7cd054dc9159f2788f123e1e310a242.png"
+    },
+    {
+      "source": "/kasir/pancajaya/attendance.html",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/attendance",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/attendance/",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/expenses.html",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/expenses",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/expenses/",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/favicon.ico",
+      "destination": "/kasir-favicon.ico"
+    },
+    {
+      "source": "/kasir/pancajaya/guide.html",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/guide",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/guide/",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/index.html",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/inventory.html",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/inventory",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/inventory/",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/orders.html",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/orders",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/orders/",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/payment.html",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/payment",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/payment/",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/pos.html",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/pos",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/pos/",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/reports.html",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/reports",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/reports/",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/sales.html",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/sales",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/sales/",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/settings.html",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/settings",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/settings/",
+      "destination": "/kasir-pancajaya-page-18abea2dcc80fbde8aef.html"
+    },
+    {
+      "source": "/kasir/pancajaya/setup-outlet.html",
+      "destination": "/kasir-pancajaya-page-27285f5f8ab50f06edce.html"
+    },
+    {
+      "source": "/kasir/pancajaya/setup-outlet",
+      "destination": "/kasir-pancajaya-page-27285f5f8ab50f06edce.html"
+    },
+    {
+      "source": "/kasir/pancajaya/setup-outlet/",
+      "destination": "/kasir-pancajaya-page-27285f5f8ab50f06edce.html"
+    },
+    {
+      "source": "/kasir/pancajaya/staff.html",
+      "destination": "/kasir-pancajaya-page-6a85a81763f86e2a7bd7.html"
+    },
+    {
+      "source": "/kasir/pancajaya/staff",
+      "destination": "/kasir-pancajaya-page-6a85a81763f86e2a7bd7.html"
+    },
+    {
+      "source": "/kasir/pancajaya/staff/",
+      "destination": "/kasir-pancajaya-page-6a85a81763f86e2a7bd7.html"
+    },
+    {
+      "source": "/kasir/pancajaya/success.html",
+      "destination": "/kasir-pancajaya-page-6a85a81763f86e2a7bd7.html"
+    },
+    {
+      "source": "/kasir/pancajaya/success",
+      "destination": "/kasir-pancajaya-page-6a85a81763f86e2a7bd7.html"
+    },
+    {
+      "source": "/kasir/pancajaya/success/",
+      "destination": "/kasir-pancajaya-page-6a85a81763f86e2a7bd7.html"
+    },
+    {
+      "source": "/kasir/pancajaya/web-release.json",
+      "destination": "/kasir-pancajaya-web-release-4ce3338dd1449b9ac520.json"
+    },
     {
       "source": "/pitchdeck500southeastasia",
       "destination": "/pitchdeck500southeastasia.pdf"
@@ -5210,6 +5545,1041 @@
         }
       ],
       "destination": "/crm/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/attendance",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/attendance",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/attendance/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/attendance/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/inventory",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/inventory",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/inventory/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/inventory/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/orders",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/orders",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/orders/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/orders/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/payment",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/payment",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/payment/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/payment/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/pos",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/pos",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/pos/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/pos/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/reports",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/reports",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/reports/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/reports/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/sales",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/sales",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/sales/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/sales/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/settings",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/settings",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/settings/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/settings/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/setup-outlet",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/setup-outlet",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/setup-outlet/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/setup-outlet/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/staff",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/staff",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/staff/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/staff/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/success",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/success",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/success/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/success/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/_sitemap",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/_sitemap",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/_sitemap/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/_sitemap/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/_sitemap.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/_sitemap.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/attendance.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/attendance.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/index.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/index.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/inventory.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/inventory.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/orders.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/orders.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/payment.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/payment.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/pos.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/pos.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/reports.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/reports.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/sales.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/sales.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/settings.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/settings.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/setup-outlet.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/setup-outlet.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/staff.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/staff.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/success.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/success.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/guide",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/guide",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/guide/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/guide/",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/guide.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/guide.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/expenses.html",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/expenses.html",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/expenses",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/expenses",
+      "permanent": false
+    },
+    {
+      "source": "/kasir/expenses/",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.vorakasir.com"
+        },
+        {
+          "type": "cookie",
+          "key": "vora_pos_unit_outlet",
+          "value": "pancajaya"
+        }
+      ],
+      "missing": [
+        {
+          "type": "query",
+          "key": "kasir",
+          "value": "standar"
+        }
+      ],
+      "destination": "/kasir/pancajaya/expenses/",
       "permanent": false
     }
   ]

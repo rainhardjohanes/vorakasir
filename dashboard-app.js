@@ -227,7 +227,7 @@ async function render() {
     let unitPilot;
     if(operationRoutes.has(current)){
       if(value.outletId!==selected.id||value.settings?.outlet_id!==selected.id)throw new Error('Data lintas outlet ditolak.');
-      if(current==='products'&&selected.id==='eb6a1e30-bece-4d4d-b450-34086adba759'&&selected.merchant_id===state.user?.id&&selected.is_deleted===false){
+      if(current==='products'&&['eb6a1e30-bece-4d4d-b450-34086adba759','cbff68c6-e310-4565-88f0-226db57d3d8e'].includes(selected.id)&&selected.merchant_id===state.user?.id&&selected.is_deleted===false){
         try {
           const pilot = await import('/dashboard-multi-unit-pilot.js?v=20261203.mu1');
           if(sequence!==renderSequence||!scope.current()||!validIdentity())return;

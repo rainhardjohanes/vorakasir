@@ -1,13 +1,13 @@
-/** The owner editor may only read and write the designated synthetic outlet. */
+/** Owner editor for production outlets with an enabled server catalog. */
 import {normalizeInventorySetup} from './dashboard-lib-inventoryV2.js';
 import {multiUnitEnabled,normalizeMultiUnitCatalog,validateMultiUnitSkus} from './dashboard-multi-unit-core.js';
 const TARGET='https://pjycdyrwdcjhxmdjzxto.supabase.co';
-const PILOT_OUTLET_ID='eb6a1e30-bece-4d4d-b450-34086adba759';
+const UNIT_OUTLET_IDS=new Set(['eb6a1e30-bece-4d4d-b450-34086adba759','cbff68c6-e310-4565-88f0-226db57d3d8e']);
 const clone=value=>JSON.parse(JSON.stringify(value));
 const aborted=signal=>{if(signal?.aborted)throw new DOMException('Permintaan dibatalkan.','AbortError');};
-function pilotOwnerScope(client,user,outlet){
+function canLoadOutletUnits(client,user,outlet){
  const uid=typeof user==='string'?user:user?.id;
- return client?.supabaseUrl===TARGET&&!!uid&&outlet?.id===PILOT_OUTLET_ID&&outlet.merchant_id===uid&&outlet.is_deleted===false;
+ return client?.supabaseUrl===TARGET&&!!uid&&UNIT_OUTLET_IDS.has(outlet?.id)&&outlet.merchant_id===uid&&outlet.is_deleted===false;
 }
 async function rpc(client,name,args,signal){aborted(signal);const query=client.rpc(name,args),response=await(signal?query.abortSignal(signal):query);aborted(signal);if(response.error)throw response.error;return response.data;}
 export function validateOwnerUnitSetup(raw,products,outletId,priceGroups=[]){
@@ -20,7 +20,7 @@ export function validateOwnerUnitSetup(raw,products,outletId,priceGroups=[]){
  validateMultiUnitSkus(catalogs);return {inventorySetup:setup,multiUnitCatalogs:catalogs,priceGroups:clone(priceGroups)};
 }
 export async function loadMultiUnitOwnerData(client,user,outlet,products,signal){
- if(!pilotOwnerScope(client,user,outlet))return {};
+ if(!canLoadOutletUnits(client,user,outlet))return {};
  try{
   const setup=await rpc(client,'vora_multi_unit_setup',{p_outlet_id:outlet.id},signal);
   if(setup?.outlet_id!==outlet.id)throw new Error('Konfigurasi satuan berasal dari outlet berbeda.');
@@ -33,11 +33,11 @@ export async function loadMultiUnitOwnerData(client,user,outlet,products,signal)
 }
 const unitRecord=unit=>({id:unit.id,code:unit.code,name:unit.name,precision:unit.precision,is_active:unit.is_active!==false});
 export function createOwnerUnitAdapter({client,user,outlet,data,signal}){
- if(!pilotOwnerScope(client,user,outlet)||data?.outletId!==outlet.id||data.inventorySetup?.outlet_id!==outlet.id||!multiUnitEnabled(data.inventorySetup))return null;
+ if(!canLoadOutletUnits(client,user,outlet)||data?.outletId!==outlet.id||data.inventorySetup?.outlet_id!==outlet.id||!multiUnitEnabled(data.inventorySetup))return null;
  const setup=clone(data.inventorySetup),catalogs=clone(data.multiUnitCatalogs||[]);
  return {atomicUnitCatalog:true,async commit(command){
   aborted(signal);
-  if(!pilotOwnerScope(client,user,outlet))throw new Error('Akses outlet uji berubah. Muat ulang.');
+  if(!canLoadOutletUnits(client,user,outlet))throw new Error('Akses outlet berubah. Muat ulang.');
   if(command.outlet_id!==outlet.id||command.expected_config_version!==setup.config_version)throw new Error('Outlet atau konfigurasi satuan berubah. Muat ulang.');
   const product=data.products.find(row=>row.id===command.item.product_id&&row.outlet_id===outlet.id),original=setup.items.find(row=>row.product_id===command.item.product_id);
   if(!product||!original||original.version!==command.expected_item_version||command.item.base_unit_id!==original.base_unit_id)throw new Error('Versi atau satuan dasar produk berubah. Muat ulang.');

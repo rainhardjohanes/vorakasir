@@ -5,7 +5,7 @@ const money=value=>'Rp '+Number(value).toLocaleString('id-ID');
 const decimal=value=>String(value??'').replace(/\.0+$/,'').replace(/(\.\d*?)0+$/,'$1');
 const id=()=>`U-${crypto.randomUUID()}`;
 export { unitEditorAllowed,unitStockLabel,unitBaseDisplayPrice,unitEditorRows,hierarchyPreviewRows };
-export function unitAction(data,product){return unitEditorAllowed(data,data?.outletId,product.id)?`<button class="ops-edit mu-open" type="button" data-ops="product-units" data-id="${h(product.id)}" aria-label="Satuan dan harga ${h(product.name)}">Satuan & harga</button>`:'';}
+export function unitAction(data,product){return data?.inventorySetup?.dashboard_unit_live===true && !data.preparedUnitProducts?.includes(product.id) && unitEditorAllowed(data,data?.outletId,product.id)?`<button class="ops-edit mu-open" type="button" data-ops="product-units" data-id="${h(product.id)}" aria-label="Satuan dan harga ${h(product.name)}">Satuan & harga</button>`:'';}
 export function unitEditorShell(){return '<div class="mu-editor" data-unit-editor></div>';}
 /** Injected adapter must commit registry/conversion/metadata atomically. No Supabase/imported client in this module. */
 export function mountUnitEditor(host,{data,product,adapter,initialRows,isCurrent=()=>true,onSaved=()=>{},onCancel=()=>{}}){
@@ -38,7 +38,7 @@ export function mountUnitEditor(host,{data,product,adapter,initialRows,isCurrent
     }
     rows=hierarchyPreviewRows(rows,units);
     const balance=data.inventorySetup.balances?.find(b=>b.product_id===product.id)?.qty??String(product.stock||0);
-    host.innerHTML=`<form data-mu-form novalidate><div class="mu-title"><div><span class="mu-eyebrow">SATU PRODUK · SATU SALDO STOK</span><h2>${h(product.name)}</h2><p>Maksimal 5 tingkat, termasuk satuan dasar. Isi setiap kemasan berdasarkan tingkat sebelumnya; harga setiap tingkat diatur sendiri.</p></div><span class="mu-test-label">Outlet uji</span></div><div class="mu-summary"><div><span>Satuan dasar</span><strong>${h(baseUnit.name)} (${h(baseUnit.code)})</strong><small>Tidak diubah untuk produk yang sudah tersimpan.</small></div><div><span>Saldo saat ini</span><strong>${h(unitStockLabel(data,product)||'—')}</strong><small>${h(unitStockLabel(data,product,{mode:'mixed'})||'')}</small></div></div>
+    host.innerHTML=`<form data-mu-form novalidate><div class="mu-title"><div><span class="mu-eyebrow">SATU PRODUK · SATU SALDO STOK</span><h2>${h(product.name)}</h2><p>Maksimal 5 tingkat, termasuk satuan dasar. Isi setiap kemasan berdasarkan tingkat sebelumnya; harga setiap tingkat diatur sendiri.</p></div><span class="mu-test-label">Premium</span></div><div class="mu-summary"><div><span>Satuan dasar</span><strong>${h(baseUnit.name)} (${h(baseUnit.code)})</strong><small>Tidak diubah untuk produk yang sudah tersimpan.</small></div><div><span>Saldo saat ini</span><strong>${h(unitStockLabel(data,product)||'—')}</strong><small>${h(unitStockLabel(data,product,{mode:'mixed'})||'')}</small></div></div>
       <section class="mu-chain" aria-label="Urutan tingkat satuan"><span class="mu-chain-title">ALUR SATUAN</span><ol>${rows.map((row,index)=>{const unit=units.find(u=>u.id===row.unit_id),name=unit?.code==='pcs'?'pcs':unit?.name||'Pilih satuan';return `<li><span>${h(name)}</span>${index<rows.length-1?'<i aria-hidden="true">→</i>':''}</li>`;}).join('')}</ol><span class="mu-chain-count">${rows.length}/5 tingkat</span></section>
       <div class="mu-unit-list">${rows.map((row,index)=>{
         const isBase=row.unit_id===base,previousUnit=index?units.find(u=>u.id===rows[index-1].unit_id):baseUnit,currentUnit=units.find(u=>u.id===row.unit_id);
@@ -81,7 +81,7 @@ export function mountUnitEditor(host,{data,product,adapter,initialRows,isCurrent
         const form=host.querySelector('form'),fields=new FormData(form),name=String(fields.get('custom_name')||'').trim(),code=String(fields.get('custom_code')||'').trim();
         if(!name||!code)throw new Error('Satuan baru: isi nama dan kode singkat.');
         if(units.some(u=>u.code.toLowerCase()===code.toLowerCase()))throw new Error('Satuan baru: kode sudah dipakai.');
-        const unit={id:id(),name,code,precision:Number(fields.get('custom_precision')),is_active:true};
+        const unit={id:crypto.randomUUID(),name,code,precision:Number(fields.get('custom_precision')),is_active:true};
         // Validate without dropping any existing unsaved row.
         normalizeUnitRegistry([...units,unit]);units=[...units,unit];rows.push({unit_id:unit.id,quantity_in_previous:'',conversion:null,price:'',sku:'',min_qty:'1',step_qty:'1',group_prices:[]});draftSequence++;error='';render();
       }
@@ -91,7 +91,7 @@ export function mountUnitEditor(host,{data,product,adapter,initialRows,isCurrent
     event.preventDefault();if(busy||!isCurrent())return;
     try{
       const draft=prepareUnitDraft(context,rows,{units});
-      if(adapter?.atomicUnitCatalog!==true||typeof adapter.commit!=='function')throw new Error('Penyimpanan server belum diaktifkan pada versi uji ini. Muat ulang untuk memeriksa ketersediaan pada outlet uji.');
+      if(adapter?.atomicUnitCatalog!==true||typeof adapter.commit!=='function')throw new Error('Muat ulang halaman produk untuk memeriksa akses pengaturan satuan.');
       const signature = JSON.stringify(draft);
       const changes = unitConversionChanges(context, draft);
       if (changes.length && review?.signature !== signature) {
@@ -106,7 +106,7 @@ export function mountUnitEditor(host,{data,product,adapter,initialRows,isCurrent
       if(!isCurrent()||controller.signal.aborted)return;
       if(result?.outlet_id!==context.outletId||result?.product_id!==product.id||result?.operation_id!==operation.id||!Number.isSafeInteger(result?.config_version)||result.config_version<context.configVersion||!Number.isSafeInteger(result?.catalog_version)||result.catalog_version<=(context.catalog.catalog_version||0)||!Number.isSafeInteger(result?.inventory_item_version)||result.inventory_item_version<context.item.version)throw new Error('Bukti penyimpanan belum sesuai. Muat ulang sebelum melanjutkan.');
       if(sequence!==draftSequence)throw new Error('Draf berubah selama penyimpanan. Muat ulang data tersimpan.');
-      host.querySelector('[data-mu-status]').textContent='Tersimpan pada outlet pengujian.';await onSaved(result);
+      host.querySelector('[data-mu-status]').textContent='Satuan produk tersimpan.';await onSaved(result);
     }catch(e){if(isCurrent()&&!controller.signal.aborted){busy=false;review=null;render();showError(e);}}
     finally{busy=false;if(!controller.signal.aborted)host.querySelectorAll('button,input,select').forEach(el=>el.disabled=false);host.querySelectorAll('[data-mu-field="unit_id"]').forEach(el=>{if(el.value===base)el.disabled=true;});if(rows.length>=5)host.querySelectorAll('[data-mu-action="add"],[data-mu-action="custom"]').forEach(el=>el.setAttribute('disabled',''));}
   },{signal:controller.signal});

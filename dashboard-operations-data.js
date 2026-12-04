@@ -1,9 +1,11 @@
+import { onlineOrderUnitPrice, sameOnlineOrderPrices, validateOnlineOrderPlatforms, validateOnlineOrderPrices } from '/dashboard-online-order-pricing.js';
 import { importValidationError } from '/dashboard-product-workbook.js';
 import { prepareBrowserOutletLogo } from '/dashboard-logo-image.js';
 import { negotiationConfig } from '/dashboard-lib-productNegotiation.js';
 import { validateRegisterCloseSchedule } from '/dashboard-lib-registerCloseSchedule.js';
 // Owner backoffice operations. RLS remains the authority; every request also carries outlet scope.
 export const PRODUCT_FIELDS = 'id,outlet_id,name,sku,category,unit,price,buy_price,stock,track_stock,image_uri,icon,extras,is_favorite,negotiation_enabled,max_negotiation_percent,updated_at,deleted_at';
+const ONLINE_ORDER_PRODUCT_FIELDS = PRODUCT_FIELDS + ',online_order_prices';
 export const STAFF_FIELDS = 'id,outlet_id,name,role,updated_at,deleted_at';
 const SETTINGS_FIELDS = 'id,outlet_id,profile_data,tax_config,rounding_config,payment_methods,receipt_data';
 const pendingCreations = new Map();
@@ -54,7 +56,7 @@ export async function loadOutletFeatures(client, outlet, signal) {
   try {
     const data = await result(client.rpc('vora_outlet_entitlements', {p_outlet_id:outlet.id}), signal);
     if (!data || data.outlet_id !== outlet.id || !['starter','premium'].includes(data.tier) || !Number.isSafeInteger(data.version)) return {special_pricing:false,staff_commissions:false};
-    return {special_pricing:data.features?.special_pricing===true,staff_commissions:data.pilot_enabled===true&&data.features?.staff_commissions===true,pilot_enabled:data.pilot_enabled===true,tier:data.tier,source:data.source,version:data.version};
+    return {subscription_active:data.subscription_active===true,special_pricing:data.features?.special_pricing===true,staff_commissions:data.pilot_enabled===true&&data.features?.staff_commissions===true,pilot_enabled:data.pilot_enabled===true,tier:data.tier,source:data.source,version:data.version};
   } catch (error) {
     abort(signal); if(error?.name==='AbortError')throw error;
     // Compatibility with the separately deployed private-pricing server only.
@@ -75,13 +77,102 @@ export function hasSpecialPricing(data, outlet) {
   return !!outlet?.merchant_id && outlet.is_deleted === false && data?.outletId === outlet.id &&
     data?.featureOwnerId === outlet.merchant_id && data?.features?.special_pricing === true;
 }
+function onlineOrderCatalogResponse(data, outlet) {
+  ownRow(data, outlet);
+  if (!Number.isSafeInteger(data.version) || data.version < 0) throw new Error('Versi daftar platform ojek online tidak valid.');
+  return {outlet_id:outlet.id, version:data.version, platforms:validateOnlineOrderPlatforms(data.platforms)};
+}
+export async function loadOnlineOrderCatalog(client,user,outlet,signal) {
+  scope(user,outlet);
+  abort(signal);
+  if (typeof client.rpc !== 'function') return null;
+  try {
+    return onlineOrderCatalogResponse(await result(client.rpc('vora_online_order_catalog',{p_outlet_id:outlet.id}),signal),outlet);
+  } catch (error) {
+    abort(signal);
+    if (error?.name === 'AbortError') throw error;
+    // A server without online pricing must still load and edit the regular catalog.
+    return null;
+  }
+}
+export async function saveOnlineOrderPlatforms(client,user,outlet,version,platforms,signal) {
+  scope(user,outlet);
+  if (!Number.isSafeInteger(version) || version < 0) throw new Error('Muat ulang daftar platform sebelum menyimpan.');
+  const expected = validateOnlineOrderPlatforms(platforms);
+  const signature=list=>JSON.stringify([...list].sort((a,b)=>a.id.localeCompare(b.id)));
+  const matches=catalog=>signature(catalog.platforms)===signature(expected);
+  await verifyOwner(client,user,outlet,signal);
+  try {
+    const request=client.rpc('vora_online_order_platforms_save',{p_outlet_id:outlet.id,p_expected_version:version,p_platforms:expected});
+    const saved=onlineOrderCatalogResponse(await result(request,signal),outlet);
+    if(!matches(saved))throw new Error('Daftar platform belum dapat dikonfirmasi.');
+    return saved;
+  } catch (error) {
+    abort(signal);
+    if(error?.name==='AbortError')throw error;
+    if (error?.code && !['PT409','40001'].includes(error.code)) throw error;
+    const fresh=await loadOnlineOrderCatalog(client,user,outlet,signal);
+    // Read back ambiguous saves before reporting them as committed.
+    if (fresh && matches(fresh)) return fresh;
+    if (fresh && fresh.version!==version) {
+      const conflict=new Error('Daftar platform berubah. Periksa daftar terbaru lalu coba lagi.');
+      conflict.catalog=fresh;
+      throw conflict;
+    }
+    throw error;
+  }
+}
+async function loadProductCatalog(client,user,outlet,signal){
+  const onlineOrderCatalog=await loadOnlineOrderCatalog(client,user,outlet,signal);
+  try{
+    const products=await rows(client,'products',onlineOrderCatalog?ONLINE_ORDER_PRODUCT_FIELDS:PRODUCT_FIELDS,outlet,signal);
+    return {products,onlineOrderCatalog};
+  }catch(error){
+    if(!onlineOrderCatalog||!['42703','PGRST204'].includes(error?.code))throw error;
+    // During a staggered schema refresh the optional field can lag the RPC cache.
+    return {products:await rows(client,'products',PRODUCT_FIELDS,outlet,signal),onlineOrderCatalog:null};
+  }
+}
+export function onlineOrderEntitled(data, outlet) {
+  return !!outlet?.merchant_id && outlet.is_deleted === false && data?.outletId === outlet.id &&
+    data?.featureOwnerId === outlet.merchant_id && data.features?.subscription_active === true &&
+    ['starter', 'premium'].includes(data.features.tier);
+}
+
+export async function saveOnlineProductPrices(client, user, outlet, product, rules, signal) {
+  await verifyOwner(client,user,outlet,signal);
+  ownRow(product,outlet);
+  if (!product.updated_at) throw new Error('Versi produk belum tersedia. Muat ulang dashboard.');
+  const prices = validateOnlineOrderPrices(rules);
+  for (const rule of Object.values(prices)) {
+    if (onlineOrderUnitPrice(Number(product.price), rule) === null) throw new Error('Harga setelah markup melebihi batas Rupiah.');
+  }
+  if (sameOnlineOrderPrices(prices, product.online_order_prices ?? {})) return product;
+  // Compare the original row revision so a concurrent catalog edit cannot be overwritten.
+  const target = () => client.from('products');
+  const withinProduct = query => query.eq('id',product.id).eq('outlet_id',outlet.id).is('deleted_at',null);
+  let saved;
+  try {
+    saved = await result(withinProduct(target().update({online_order_prices: prices})).eq('updated_at', product.updated_at).select(ONLINE_ORDER_PRODUCT_FIELDS).maybeSingle(), signal);
+  } catch (error) {
+    abort(signal);
+    if (error?.name === 'AbortError' || error?.code && error.code !== 'PGRST000') throw error;
+    // A lost response can arrive after commit. Confirm the intended state without writing twice.
+  }
+  saved ??= await result(withinProduct(target().select(ONLINE_ORDER_PRODUCT_FIELDS)).maybeSingle(), signal);
+  if (!saved || saved.id !== product.id || !saved.online_order_prices || !sameOnlineOrderPrices(saved.online_order_prices, prices)) {
+    throw new Error('Harga produk belum dapat dikonfirmasi. Muat ulang dashboard sebelum mencoba kembali.');
+  }
+  return ownRow(saved, outlet);
+}
+
 export async function loadOperations(client,user,outlet,signal){
   await verifyOwner(client,user,outlet,signal);
-  const [products,categories,staff,settings,extras,features]=await Promise.all([
-    rows(client,'products',PRODUCT_FIELDS,outlet,signal), rows(client,'categories','name,outlet_id,sort_order,deleted_at',outlet,signal,'name'),
+  const [{products,onlineOrderCatalog},categories,staff,settings,extras,features]=await Promise.all([
+    loadProductCatalog(client,user,outlet,signal), rows(client,'categories','name,outlet_id,sort_order,deleted_at',outlet,signal,'name'),
     rows(client,'staff',STAFF_FIELDS,outlet,signal),settingsRow(client,outlet,signal),rows(client,'extras_library','id,outlet_id,name,options',outlet,signal,'id',20000,false),loadOutletFeatures(client,outlet,signal),
   ]);
-  return {outletId:outlet.id,products,categories,staff,settings:settings||{outlet_id:outlet.id},extras,features,featureOwnerId:scope(user,outlet),loadedAt:new Date().toISOString()};
+  return {outletId:outlet.id,products,onlineOrderCatalog,categories,staff,settings:settings||{outlet_id:outlet.id},extras,features,featureOwnerId:scope(user,outlet),loadedAt:new Date().toISOString()};
 }
 function text(value,label,max=200){const str=String(value??'').trim();if(!str||str.length>max||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(str))throw new Error(`${label} wajib diisi (maksimal ${max} karakter).`);return str;}
 function number(value,label,max=1000000000000){if(value===''||value==null||!Number.isFinite(Number(value))||Number(value)<0||Number(value)>max)throw new Error(`${label} harus berupa angka 0–${max}.`);return Number(value);}
@@ -110,6 +201,11 @@ export function productPayload(draft,outletId,existing){
   }
   if(!existing){out.id=text(draft.id,'ID produk');out.outlet_id=outletId;out.stock=draft.track_stock?number(draft.stock??0,'Stok awal',2147483647):0;if(!Number.isInteger(out.stock))throw new Error('Stok awal harus bilangan bulat.');out.extras=Array.isArray(draft.extras)?draft.extras:[];out.icon='📦';}
   else if(Object.hasOwn(draft,'extras') && JSON.stringify(draft.extras)!==JSON.stringify(existing.extras||[]))out.extras=draft.extras;
+  if(Object.hasOwn(draft,'online_order_prices')){
+    const prices=validateOnlineOrderPrices(draft.online_order_prices);
+    if(Object.values(prices).some(rule=>onlineOrderUnitPrice(out.price,rule)===null))throw new Error('Harga setelah markup melebihi batas Rupiah.');
+    if(!sameOnlineOrderPrices(prices,existing?.online_order_prices??{}))out.online_order_prices=prices;
+  }
   return out;
 }
 function version(query,row){return row.updated_at?query.eq('updated_at',row.updated_at):query;}
@@ -117,6 +213,10 @@ export async function saveProduct(client,user,outlet,draft,existing,signal){
   await verifyOwner(client,user,outlet,signal);
   if(existing)ownRow(existing,outlet);
   const payload=productPayload(draft,outlet.id,existing);
+  const withPrices = Object.hasOwn(payload, 'online_order_prices');
+  const fields = withPrices ? ONLINE_ORDER_PRODUCT_FIELDS : PRODUCT_FIELDS;
+  const confirmed = row => !withPrices || !!row?.online_order_prices && sameOnlineOrderPrices(row.online_order_prices, payload.online_order_prices);
+
   const creationKey=`${scope(user,outlet)}:${outlet.id}:${payload.id}`;
   if(!existing&&pendingCreations.has(creationKey)&&pendingCreations.get(creationKey)!==JSON.stringify(payload))throw new Error('Penyimpanan produk sebelumnya belum terkonfirmasi. Kembalikan isi formulir, termasuk stok awal, ke nilai saat Simpan pertama lalu coba lagi. Muat ulang katalog untuk melihat data yang sudah tersimpan.');
   // Validate references under this outlet even when a legacy DB has a global category key.
@@ -124,15 +224,15 @@ export async function saveProduct(client,user,outlet,draft,existing,signal){
   const duplicates=await result(client.from('products').select('id,outlet_id,sku').eq('outlet_id',outlet.id).is('deleted_at',null).ilike('sku',payload.sku.replace(/[\\%_]/g,'\\$&')).limit(2),signal);
   if((duplicates||[]).some(row=>{ownRow(row,outlet);return row.id!==existing?.id&&row.id!==payload.id;}))throw new Error('SKU sudah dipakai produk lain di outlet ini.');
   if(payload.extras){if(!Array.isArray(payload.extras))throw new Error('Ekstra produk tidak valid.');for(const extra of payload.extras){const id=typeof extra==='string'?extra:extra?.id;if(!id)throw new Error('Ekstra produk tidak valid.');const ref=await result(client.from('extras_library').select('id,outlet_id').eq('outlet_id',outlet.id).eq('id',id).single(),signal);ownRow(ref,outlet);}}
-  if(existing){const saved=await result(version(client.from('products').update(payload).eq('id',existing.id).eq('outlet_id',outlet.id).is('deleted_at',null),existing).select(PRODUCT_FIELDS).maybeSingle(),signal);if(!saved)throw new Error('Produk telah berubah di perangkat lain. Tutup formulir dan muat ulang sebelum menyimpan.');return ownRow(saved,outlet);}
+  if(existing){const saved=await result(version(client.from('products').update(payload).eq('id',existing.id).eq('outlet_id',outlet.id).is('deleted_at',null),existing).select(fields).maybeSingle(),signal);if(!saved)throw new Error('Produk telah berubah di perangkat lain. Tutup formulir dan muat ulang sebelum menyimpan.');if(!confirmed(saved))throw new Error('Harga ojek online belum terkonfirmasi. Muat ulang dashboard.');return ownRow(saved,outlet);}
   pendingCreations.set(creationKey,JSON.stringify(payload));
-  const response=await (signal?client.from('products').insert(payload).select(PRODUCT_FIELDS).single().abortSignal(signal):client.from('products').insert(payload).select(PRODUCT_FIELDS).single());abort(signal);
-  if(!response.error){const row=ownRow(response.data,outlet);await openingMovement(client,outlet,payload,signal);pendingCreations.delete(creationKey);return row;}
+  const response=await (signal?client.from('products').insert(payload).select(fields).single().abortSignal(signal):client.from('products').insert(payload).select(fields).single());abort(signal);
+  if(!response.error){const row=ownRow(response.data,outlet);if(!confirmed(row))throw new Error('Harga ojek online belum terkonfirmasi. Muat ulang dashboard.');await openingMovement(client,outlet,payload,signal);pendingCreations.delete(creationKey);return row;}
   if(response.error.code==='23505'){
-    const saved=await result(client.from('products').select(PRODUCT_FIELDS).eq('id',payload.id).eq('outlet_id',outlet.id).is('deleted_at',null).maybeSingle(),signal);
+    const saved=await result(client.from('products').select(fields).eq('id',payload.id).eq('outlet_id',outlet.id).is('deleted_at',null).maybeSingle(),signal);
     // A retry after a lost response returns the committed product, without rewriting live stock.
     const matches=saved&&['name','sku','category','unit','price','buy_price','track_stock','negotiation_enabled','max_negotiation_percent','is_favorite'].every(key=>!Object.hasOwn(payload,key)||String(saved[key]??'')===String(payload[key]??''))&&JSON.stringify(saved.extras||[])===JSON.stringify(payload.extras||[]);
-    if(matches){await openingMovement(client,outlet,payload,signal);pendingCreations.delete(creationKey);return ownRow(saved,outlet);}
+    if(matches&&confirmed(saved)){await openingMovement(client,outlet,payload,signal);pendingCreations.delete(creationKey);return ownRow(saved,outlet);}
   }
   if(response.error.code && response.error.code!=='23505')pendingCreations.delete(creationKey);
   throw response.error;
@@ -353,6 +453,15 @@ export function prepareImportRows(table,mode,data,outletId,{xlsx=false}={}){
     }else{
       field='Monitor stok';
       const track=get('Monitor stok').toLowerCase();if(track&&!['y','t','ya','tidak','true','false','1','0'].includes(track))throw new Error(`Baris ${line}: Monitor stok harus Y atau T.`);if(track||mode==='add')draft.track_stock=['y','ya','true','1'].includes(track);
+    }
+    if(existing && (data.lockedUnitProductIds?.includes(existing.id) || data.multiUnitCatalogs?.some(c=>c.product_id===existing.id))){
+      const changes=[['SKU',draft.sku!==existing.sku],['Satuan',draft.unit!==existing.unit],
+        ['Harga jual',Number(draft.price)!==Number(existing.price)],['Monitor stok',!!draft.track_stock!==!!existing.track_stock]];
+      const structural=changes.find(([,changed])=>changed);
+      if(structural){
+        field=structural[0];
+        throw new Error('Pengaturan dasar produk multi satuan harus diubah melalui formulir produk dengan paket Premium.');
+      }
     }
     field='Kategori';
     const categoryName=text(draft.category,`Kategori baris ${line}`,100),categoryId=categoryKey(categoryName),category=categories.get(categoryId);

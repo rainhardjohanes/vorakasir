@@ -3,7 +3,9 @@ import {
   mountUnitEditor, unitAction, unitBaseDisplayPrice, unitEditorAllowed, unitEditorShell, unitStockLabel,
 } from './dashboard-multi-unit-editor.js';
 
-const stylesheet = '/dashboard-multi-unit.css?v=20261203.mu1';
+const stylesheet = '/dashboard-multi-unit.css?v=20261204.pr1';
+
+export { canConfigureProductUnits, productUnitsSection, mountProductUnits } from './dashboard-product-units.js';
 
 export { loadMultiUnitOwnerData, unitAction, unitBaseDisplayPrice, unitStockLabel };
 

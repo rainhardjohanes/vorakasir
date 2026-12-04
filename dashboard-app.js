@@ -27,7 +27,7 @@ import { createAuthStorage, finishAuthLogout } from '/dashboard-auth-session.js'
 import { icon, escape as h } from '/dashboard-icons.js';
 import { renderAuth, bindAuth } from '/dashboard-auth.js';
 import { renderReport, bindReport, reportExportRows, readSalesFilters } from '/dashboard-reports.js';
-import { loadOperations, renderOperations, bindOperations } from '/dashboard-operations.js?v=20261203.mu1';
+import { loadOperations, renderOperations, bindOperations } from '/dashboard-operations.js?v=20261204.pr1';
 import { formatRange, mountDateRange } from '/dashboard-date-range.js';
 import { renderSubscriptionCard } from '/dashboard-subscription.js';
 import { createReportWorkbook, REPORT_XLSX_MIME } from '/dashboard-report-workbook.js';
@@ -227,11 +227,11 @@ async function render() {
     let unitPilot;
     if(operationRoutes.has(current)){
       if(value.outletId!==selected.id||value.settings?.outlet_id!==selected.id)throw new Error('Data lintas outlet ditolak.');
-      if(current==='products'&&['eb6a1e30-bece-4d4d-b450-34086adba759','cbff68c6-e310-4565-88f0-226db57d3d8e'].includes(selected.id)&&selected.merchant_id===state.user?.id&&selected.is_deleted===false){
+      if(current==='products'&&selected.merchant_id===state.user?.id&&selected.is_deleted===false){
         try {
-          const pilot = await import('/dashboard-multi-unit-pilot.js?v=20261203.mu1');
+          const pilot = await import('/dashboard-multi-unit-pilot.js?v=20261204.pr1');
           if(sequence!==renderSequence||!scope.current()||!validIdentity())return;
-          const unitData = await pilot.loadMultiUnitOwnerData(client,state.user,selected,value.products,scope.signal);
+          const unitData = await pilot.loadMultiUnitOwnerData(client,state.user,selected,value.products,scope.signal,value.features);
           if(sequence!==renderSequence||!scope.current()||!validIdentity())return;
           Object.assign(value, unitData);
           if(unitData.inventorySetup){
@@ -240,7 +240,7 @@ async function render() {
           }
         } catch(error) {
           if(sequence!==renderSequence||!scope.current()||!validIdentity())return;
-          value.multiUnitLoadError='Konfigurasi multi satuan belum dapat dimuat. Muat ulang outlet uji.';
+          value.multiUnitLoadError='Konfigurasi multi satuan belum dapat dimuat. Muat ulang halaman produk.';
         }
       }
       state.data=value;selected.businessName=value.settings.profile_data?.businessName;

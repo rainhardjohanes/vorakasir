@@ -78,3 +78,14 @@
   .modal-panel:has(.mu-editor) .mu-footer>button:not(.mu-primary){grid-area:1 / 1}
   .modal-panel:has(.mu-editor) .mu-footer>button.mu-primary{grid-area:1 / 2}
 }
+
+.ops-product-unit-section { border:1px solid #d7e2dc; border-radius:12px; padding:16px; }
+.ops-product-unit-section .ops-unit-choice { display:flex; align-items:flex-start; gap:10px; line-height:1.5; cursor:pointer; }
+.ops-unit-choice input { flex:none; margin-top:4px; accent-color:#126a4a; }
+.ops-unit-choice small { display:block; color:#4e6258; }
+.ops-product-unit-section [data-unit-fields]:not([hidden]) { display:grid; gap:12px; margin-top:12px; }
+.ops-unit-tier { min-width:0; border:1px solid #dce5df; border-radius:10px; padding:12px; margin:0; }
+.ops-unit-tier legend { padding:0 6px; font-weight:650; }
+.ops-unit-tier .ops-text-button { margin-top:10px; }
+.ops-unit-tier [data-unit-hint] { min-height:1em; color:#365b4c; }
+.ops-product-unit-section [data-unit-add] { justify-self:start; }

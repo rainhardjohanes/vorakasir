@@ -4,7 +4,7 @@ import { normalizeMultiUnitCatalog, multiUnitEnabled, formatUnitStock, resolveUn
 const clone = value => JSON.parse(JSON.stringify(value));
 export function unitEditorAllowed(data, outletId, productId) {
   const setup=data?.inventorySetup;
-  return !!outletId && data?.outletId===outletId && setup?.outlet_id===outletId && multiUnitEnabled(setup) &&
+  return !!outletId && data?.outletId===outletId && setup?.outlet_id===outletId && (multiUnitEnabled(setup) || setup.dashboard_unit_editable === true) &&
     Array.isArray(setup.items) && setup.items.some(item=>item.product_id===productId && item.is_sellable===true);
 }
 export function unitEditorContext(data, product, {readOnlyIndex=false}={}) {

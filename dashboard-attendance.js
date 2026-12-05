@@ -1,4 +1,5 @@
 import { escapeHtml as h } from '/dashboard-data.js';
+import { loadAttendancePhoto } from '/dashboard-attendance-photo.js';
 
 const PAGE_SIZE = 25;
 const number = new Intl.NumberFormat('id-ID');
@@ -7,6 +8,13 @@ const actions = {
   OUT: { label: 'Pulang', tone: 'amber' },
 };
 const other = { label: 'Status tidak diketahui', tone: 'amber' };
+
+function photoCell(row) {
+  if (!row.photo_url) return '<span class="attendance-photo-note">Tanpa foto</span>';
+  return `<button type="button" class="attendance-photo-button" data-attendance-photo="${h(row.id)}" disabled>
+    <span>Memuat foto…</span>
+  </button>`;
+}
 
 function reportResults(rows, page, timeZone) {
   const date = new Intl.DateTimeFormat('id-ID', { timeZone, day: 'numeric', month: 'short', year: 'numeric' });
@@ -22,14 +30,14 @@ function reportResults(rows, page, timeZone) {
   const cells = rows.slice(first, first + PAGE_SIZE).map(row => {
     const action = Object.hasOwn(actions, row.action_type) ? actions[row.action_type] : other;
     const timestamp = Date.parse(row.created_at);
-    return `<tr><td><strong>${h(row.staff_name || 'Nama belum tercatat')}</strong></td><td>${h(date.format(timestamp))}<small>${h(time.format(timestamp))}</small></td><td><span class="r-badge ${action.tone}">${action.label}</span></td></tr>`;
+    return `<tr><td><strong>${h(row.staff_name || 'Nama belum tercatat')}</strong></td><td>${h(date.format(timestamp))}<small>${h(time.format(timestamp))}</small></td><td><span class="r-badge ${action.tone}">${action.label}</span></td><td>${photoCell(row)}</td></tr>`;
   }).join('');
   return `
     <div class="r-summary">${countsByAction.map(([label, count]) => `<div><small>${label}</small><strong>${number.format(count)}</strong></div>`).join('')}</div>
     <div class="r-table-wrap" tabindex="0" role="region" aria-label="Tabel catatan absensi">
       <table>
-        <thead><tr><th scope="col">Nama karyawan</th><th scope="col">Tanggal dan jam</th><th scope="col">Absensi</th></tr></thead>
-        <tbody>${cells || '<tr><td colspan="3"><div class="r-empty">Tidak ada catatan absensi untuk periode dan filter ini.</div></td></tr>'}</tbody>
+        <thead><tr><th scope="col">Nama karyawan</th><th scope="col">Tanggal dan jam</th><th scope="col">Absensi</th><th scope="col">Foto</th></tr></thead>
+        <tbody>${cells || '<tr><td colspan="4"><div class="r-empty">Tidak ada catatan absensi untuk periode dan filter ini.</div></td></tr>'}</tbody>
       </table>
     </div>
     <div class="r-table-footer">
@@ -63,25 +71,129 @@ export function renderAttendanceReport(report) {
   </div>`;
 }
 
-export function bindAttendanceReport(root, { report, signal }) {
+function readImageData(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+export function bindAttendanceReport(root, { report, client, signal, modal }) {
   const surface = root.querySelector('[data-attendance-report]');
   const staff = surface.querySelector('[data-attendance-staff]');
   const action = surface.querySelector('[data-attendance-action]');
   const results = surface.querySelector('[data-attendance-results]');
+  const byId = new Map(report.rows.map(row => [String(row.id), row]));
+  let photoView;
+  let observer;
   let rows = report.rows;
+
+  function stopPhotos() {
+    observer?.disconnect();
+    photoView?.abort();
+  }
+
+  async function showThumbnail(button, view) {
+    const row = byId.get(button.dataset.attendancePhoto);
+    const label = button.querySelector('span');
+    const isVisible = () => !view.signal.aborted && !signal?.aborted && button.isConnected;
+    button.disabled = true;
+    label.textContent = 'Memuat foto…';
+    try {
+      const blob = await loadAttendancePhoto(client, row?.photo_url, report.outletId, view.signal);
+      if (!isVisible()) return;
+      if (!blob) {
+        const note = document.createElement('span');
+        note.className = 'attendance-photo-note';
+        note.textContent = 'Foto tidak tersedia';
+        button.replaceWith(note);
+        return;
+      }
+      const url = await readImageData(blob);
+      if (!isVisible()) return;
+      const image = new Image();
+      image.alt = '';
+      image.onload = () => {
+        if (!isVisible()) return;
+        button.prepend(image);
+        button.setAttribute('aria-label', `Lihat foto absensi ${row.staff_name || 'karyawan'}`);
+        label.textContent = 'Lihat foto';
+        button.disabled = false;
+      };
+      image.onerror = () => {
+        if (!isVisible()) return;
+        label.textContent = 'Foto tidak tersedia';
+      };
+      image.src = url;
+    } catch {
+      if (!isVisible()) return;
+      label.textContent = 'Coba muat foto lagi';
+      button.removeAttribute('aria-label');
+      button.disabled = false;
+    }
+  }
+
+  function startPhotos() {
+    const view = new AbortController();
+    photoView = view;
+    const buttons = results.querySelectorAll('[data-attendance-photo]');
+    if (typeof IntersectionObserver === 'undefined') {
+      buttons.forEach(button => void showThumbnail(button, view));
+      return;
+    }
+    observer = new IntersectionObserver((entries, currentObserver) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting || view.signal.aborted) continue;
+        currentObserver.unobserve(target);
+        void showThumbnail(target, view);
+      }
+    }, { rootMargin: '100px 0px' });
+    buttons.forEach(button => observer.observe(button));
+  }
+
+  function renderPage(page) {
+    stopPhotos();
+    results.innerHTML = reportResults(rows, page, report.timeZone);
+    startPhotos();
+  }
 
   surface.addEventListener('change', event => {
     if (event.target !== staff && event.target !== action) return;
     rows = report.rows.filter(row => (!staff.value || row.staff_name === staff.value)
       && (!action.value || row.action_type === action.value));
-    results.innerHTML = reportResults(rows, 0, report.timeZone);
+    renderPage(0);
   }, { signal });
 
   results.addEventListener('click', event => {
+    const photo = event.target.closest('[data-attendance-photo]');
+    if (photo && !photo.disabled) {
+      const row = byId.get(photo.dataset.attendancePhoto);
+      const url = photo.querySelector('img')?.src;
+      if (!url) {
+        void showThumbnail(photo, photoView);
+        return;
+      }
+      const action = Object.hasOwn(actions, row.action_type) ? actions[row.action_type] : other;
+      const when = new Intl.DateTimeFormat('id-ID', {
+        timeZone: report.timeZone, dateStyle: 'medium', timeStyle: 'short',
+      }).format(new Date(row.created_at));
+      const panel = modal({
+        title: 'Foto absensi',
+        description: `${row.staff_name || 'Nama belum tercatat'} · ${action.label} · ${when}`,
+        content: '<div data-attendance-photo-preview><img alt="Foto absensi karyawan"></div>',
+      });
+      panel.querySelector('img').src = url;
+      return;
+    }
     const button = event.target.closest('[data-attendance-page]');
     if (!button || button.disabled) return;
     const page = Number(button.dataset.attendancePage);
-    results.innerHTML = reportResults(rows, page, report.timeZone);
+    renderPage(page);
     results.querySelector('[data-attendance-page]:not([disabled])')?.focus();
   }, { signal });
+  startPhotos();
+  signal?.addEventListener('abort', stopPhotos, { once: true });
+  return stopPhotos;
 }

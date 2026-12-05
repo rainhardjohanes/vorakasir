@@ -2,7 +2,7 @@ import { collect, validateRange } from '/dashboard-data.js';
 import { resolveCashOutTimezone } from '/dashboard-manual-cash-out.js';
 import { verifyOwner } from '/dashboard-operations-data.js';
 
-const ATTENDANCE_FIELDS = 'id,outlet_id,staff_name,action_type,created_at';
+const ATTENDANCE_FIELDS = 'id,outlet_id,staff_name,action_type,created_at,photo_url';
 const DAY_MS = 86_400_000;
 const SETTINGS_FIELDS = 'id,outlet_id,timezone:profile_data->timezone';
 

@@ -1,6 +1,8 @@
 import { isImportedHistory, readImportedHistory, receiptLineTotal, importedRefundAmount } from '/dashboard-lib-importedHistory.js';
 import { remainingLineQty } from '/dashboard-lib-refundReports.js';
 
+import { orderChannel } from '/dashboard-order-channels.js';
+
 // Presentation only. Every field comes from this saved receipt, never today's
 // product catalog, staff roster, commission assignments or an original order.
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -78,6 +80,7 @@ export function normalizeReceiptDetails(value) {
   const customer = object(sale.customer) ? sale.customer : {};
   return { orderNote: firstText(sale.note, sale.notes, sale.order_note),
     orderReference: firstText(sale.order_id, sale.orderId, payment?.orderId),
+    channel: orderChannel(sale),
     requester: firstText(sale.server, sale.server_name),
     customer: { name: text(customer.name), phone: text(customer.phone), address: text(customer.address) },
     items, adjustments, payment, servedBy: [...new Set(items.map(item => item.servedBy).filter(name => name.trim()))].join('; ') };

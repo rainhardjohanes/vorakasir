@@ -1,3 +1,4 @@
+import { onlinePlatformLabel } from '/dashboard-order-channels.js';
 import { salesAnalysisExport } from '/dashboard-sales-analysis.js';
 import { normalizeReceiptDetails } from '/dashboard-receipt-details.js';
 import { receiptIdentity } from '/dashboard-lib-importedHistory.js';
@@ -13,7 +14,7 @@ const colors = { ink: 'FF18372B', green: 'FF17664C', pale: 'FFF0F7F2', line: 'FF
 const amountFormat = '"Rp "#,##0.00;[Red]("Rp "#,##0.00);"Rp "0.00';
 const moneyColumns = new Set(['Nominal log yang perlu diperiksa', 'Nilai VOID', 'Penjualan neto produk', 'HPP neto struk', 'Laba kotor struk', 'Nominal IDR', 'Nilai item sebelum diskon dan pajak struk', 'Nilai struk sebelum refund', 'Refund', 'Penerimaan bersih', 'Rata-rata penerimaan per struk', 'MDR', 'Total struk', 'Penerimaan tersisa', 'Subtotal', 'Diskon', 'Pajak', 'Layanan', 'Surcharge']);
 const transactionViews = new Set(['overview', 'reports', 'sales', 'refunds']);
-const itemHeaders = ['No. struk', 'ID transaksi', 'Tanggal usaha', 'Waktu struk', 'Kasir', 'Pelanggan', 'Telepon pelanggan', 'Alamat pelanggan', 'No. order', 'Pemesan', 'Catatan pesanan', 'Baris struk', 'Jenis baris', 'Produk / layanan', 'Kategori', 'SKU', 'Satuan', 'Qty pada struk', 'Qty refund', 'Qty tersisa', 'Harga / item', 'Nilai item', 'Staf pelaksana', 'Catatan item', 'Ekstra tercatat', 'Kelompok harga', 'Harga normal tercatat', 'Harga referensi nego', 'Harga minimum nego', 'Batas nego (%)', 'Harga nego tercatat', 'Jenis pembayaran', 'ID order pembayaran', 'Pokok pembayaran tercatat', 'Nilai order tercatat', 'Struk pembayaran sebelumnya'];
+const itemHeaders = ['No. struk', 'ID transaksi', 'Tanggal usaha', 'Waktu struk', 'Kasir', 'Pelanggan', 'Telepon pelanggan', 'Alamat pelanggan', 'No. order', 'Pemesan', 'Catatan pesanan', 'Baris struk', 'Jenis baris', 'Produk / layanan', 'Kategori', 'SKU', 'Satuan', 'Qty pada struk', 'Qty refund', 'Qty tersisa', 'Harga / item', 'Nilai item', 'Staf pelaksana', 'Catatan item', 'Ekstra tercatat', 'Kelompok harga', 'Harga normal tercatat', 'Harga referensi nego', 'Harga minimum nego', 'Batas nego (%)', 'Harga nego tercatat', 'Jenis pembayaran', 'ID order pembayaran', 'Pokok pembayaran tercatat', 'Nilai order tercatat', 'Struk pembayaran sebelumnya', 'Jenis pesanan', 'Platform ojek online', 'Nama driver / no. resi'];
 const itemMoneyHeaders = new Set(['Harga / item', 'Nilai item', 'Harga normal tercatat', 'Harga referensi nego', 'Harga minimum nego', 'Harga nego tercatat', 'Pokok pembayaran tercatat', 'Nilai order tercatat']);
 
 function text(value) {
@@ -70,7 +71,8 @@ function receiptItemDetails(view, report) {
         extras || null, line.pricing.groupName || null, line.pricing.normalPrice, line.pricing.referencePrice,
         line.pricing.minimumPrice, line.pricing.maxPercent, line.pricing.negotiatedPrice ?? line.pricing.negotiated,
         details.payment?.mode ?? null, details.payment?.orderId ?? null, details.payment?.principal ?? null,
-        details.payment?.orderTotal ?? null, details.payment?.previousSaleIds?.join('\n') || null].map(scalar));
+        details.payment?.orderTotal ?? null, details.payment?.previousSaleIds?.join('\n') || null,
+        details.channel.type || null, onlinePlatformLabel(details.channel) || null, details.channel.reference || null].map(scalar));
     }
   }
   return { headers: [...itemHeaders], rows, moneyColumns: itemHeaders.map(header => itemMoneyHeaders.has(header)), notes: [

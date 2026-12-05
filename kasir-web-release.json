@@ -1,14 +1,9 @@
 {
   "app": "VORA POS",
-  "version": "1.0.42",
-  "alignedNativeVersionCode": 43,
-  "generatedAt": "2026-11-24T06:21:12.022Z",
+  "version": "1.0.50",
+  "generatedAt": "2026-12-05T10:35:00.000Z",
   "basePath": "/kasir",
   "backend": "https://pjycdyrwdcjhxmdjzxto.supabase.co",
-  "webFeatureRevision": "web-late-expense-review-2026-11-24",
-  "sourceManifestSHA256": "787ab2676ce6fb0bd5e0513cb09502589c5f698f24db8ae5d0e4fb2641cf2fcd",
-  "inventoryMode": "legacy",
-  "enterpriseRecipesPublished": false,
   "routes": [
     "+not-found.html",
     "_sitemap.html",
@@ -29,12 +24,25 @@
   ],
   "javascript": [
     {
-      "path": "_expo/static/js/web/entry-cccc1b18a3d09ddbfb90d29340df68e3.js",
-      "sha256": "2e410c6f6b29b6ee41a376b9080f59241a3d07d80ae21702acb1c1e8225fcef1"
+      "path": "_expo/static/js/web/entry-7aa410fca0c36710060b2dc6e1b5366a.js",
+      "sha256": "d8ce9c29ad6a86a811d4eb4155e03048febf845328637d381be5b6d53caeb8a8"
     },
     {
-      "path": "_expo/static/js/web/index-d6833572d3cfcb7db21d7c5f285b0538.js",
-      "sha256": "f1b105b739d1caa83628e6bbd2eb11d07bcca38810a98636df7298294b6e26a6"
+      "path": "_expo/static/js/web/index-2c2279394533b66799af7cd30a8669d2.js",
+      "sha256": "2a2f9bc05c28f880c476600660cb52e7eb011e57c8a1dacebdb0c12f68f21a0e"
+    },
+    {
+      "path": "_expo/static/js/web/offline-register-4c291c4f0667531a816e035b572f1987.js",
+      "sha256": "4c291c4f0667531a816e035b572f19872357ec96ba37ac09b3b80c97eb1f91b2"
+    },
+    {
+      "path": "offline-worker.js",
+      "sha256": "8b3527c4f256e42e911d634d16e5f7ae30269dec389a54eacb300585c5481f08"
     }
-  ]
+  ],
+  "alignedNativeVersionCode": 51,
+  "inventoryMode": "legacy",
+  "enterpriseRecipesPublished": false,
+  "webFeatureRevision": "web-cash-in-offline-2026-12-05",
+  "sourceManifestSHA256": "1114e6cc42497097c4d1087b50ec92a41c7d778463e27ab020cc912e1e2dc260"
 }

@@ -1,6 +1,6 @@
 // Read-only report compatibility for explicitly marked imported receipts.
 // No database, network, transactional mutations, or current pricing.
-import { refundAmount } from '/dashboard-lib-refundReports.js';
+import { verifiedSaleRefund } from '/dashboard-sales-refund-amount.js';
 import { historicalTenderSnapshot, isImportedHistory, importedRefundAmount } from '/dashboard-lib-importedHistory.js';
 export { historicalTenderSnapshot } from '/dashboard-lib-importedHistory.js';
 
@@ -35,10 +35,9 @@ export function applyHistoricalReportCompatibility(report) {
     const snapshot=historicalTenderSnapshot(sale),isHistory=snapshot.kind!=='native';
     if(isHistory)importedCount++;
     if(snapshot.kind==='invalid'){invalidCount++;notices.add(snapshot.issue);}
-    const rawRefund=refundAmount(sale,logs);
-    const refund=isHistory?importedRefundAmount(sale):rawRefund;
+    const refund=isHistory?importedRefundAmount(sale):verifiedSaleRefund(sale,logs);
     const net=money(sale.total)&&known(refund)?Number(sale.total)-Number(refund):null;
-    if(refund===null){unknownRefundCount++;for(const field of ['refunds','netReceipts','tax','service','surcharge','revenue','cogs'])financeUnknown.add(field);}
+    if(refund===null){unknownRefundCount++;for(const field of ['refunds','netReceipts','tax','service','surcharge','revenue'])financeUnknown.add(field);if(isHistory)financeUnknown.add('cogs');}
     if(isHistory && cart(sale).some(line=>!money(line.buyPrice))){unknownCostCount++;financeUnknown.add('cogs');}
     if(!money(sale.mdr_fee)){unknownMdrCount++;financeUnknown.add('mdr');}
     if(!money(sale.payment_surcharge)){unknownSurchargeCount++;for(const field of ['surcharge','rounding','revenue'])financeUnknown.add(field);}

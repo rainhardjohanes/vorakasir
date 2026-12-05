@@ -2,7 +2,7 @@ import { summarizeProducts } from '/dashboard-product-sales-report.js';
 import { applyHistoricalReportCompatibility } from '/dashboard-historical-reports.js';
 import { calculateProfitLoss } from '/dashboard-lib-profitLoss.js';
 import { summarizeExpenses } from '/dashboard-lib-businessExpenses.js';
-import { netSaleAmount, refundAmount } from '/dashboard-lib-refundReports.js';
+import { verifiedSaleRefund } from '/dashboard-sales-refund-amount.js';
 import { resolveCashOutTimezone, summarizeManualCashOut } from '/dashboard-manual-cash-out.js';
 
 export const PAGE_SIZE = 500;
@@ -103,22 +103,23 @@ export function summarizeReport(sales, logs, expenses, outletId, range, _reserve
   const expense = summarizeExpenses(expenses, outletId, range);
   const manualCashOut = summarizeManualCashOut(expenses, outletId, range, timeZone);
   const days = new Map(), methods = new Map(), cashiers = new Map(), orderTypes = new Map();
-  const group = (map, name, sale, net) => {
+  const addKnown = (total, value) => total === null || value === null ? null : total + value;
+  const group = (map, name, sale, net, refund) => {
     const item = map.get(name) || { name, count: 0, gross: 0, refund: 0, net: 0, mdr: 0 };
-    item.count++; item.gross += Number(sale.total) || 0; item.refund += refundAmount(sale, logs) ?? 0;
-    item.net += net; item.mdr += Number(sale.mdr_fee) || 0; map.set(name, item);
+    item.count++; item.gross += Number(sale.total) || 0; item.refund = addKnown(item.refund, refund);
+    item.net = addKnown(item.net, net); item.mdr += Number(sale.mdr_fee) || 0; map.set(name, item);
   };
   for (let d = Date.parse(range.start); d <= Date.parse(range.end); d += 86400000) days.set(new Date(d).toISOString().slice(0, 10), { net: 0, count: 0 });
   for (const sale of sales) {
-    // Same provisional convention as APK; shared finance.issues prominently marks uncertainty.
-    const net = netSaleAmount(sale, logs) ?? Number(sale.total);
-    const day = days.get(sale.date); if (day) { day.net += net; day.count++; }
-    group(methods, sale.method || 'Belum tercatat', sale, net);
-    group(cashiers, sale.cashier || 'Belum tercatat', sale, net);
-    group(orderTypes, sale.table_type || 'Belum tercatat', sale, net);
+    const refund = verifiedSaleRefund(sale, logs);
+    const net = refund === null ? null : Number(sale.total) - refund;
+    const day = days.get(sale.date); if (day) { day.net = addKnown(day.net, net); day.count++; }
+    group(methods, sale.method || 'Belum tercatat', sale, net, refund);
+    group(cashiers, sale.cashier || 'Belum tercatat', sale, net, refund);
+    group(orderTypes, sale.table_type || 'Belum tercatat', sale, net, refund);
 
   }
-  const ranked = map => [...map.values()].sort((a, b) => b.net - a.net || a.name.localeCompare(b.name));
+  const ranked = map => [...map.values()].sort((a, b) => (b.net ?? -1) - (a.net ?? -1) || a.name.localeCompare(b.name));
   return applyHistoricalReportCompatibility({ sales: [...sales].sort((a, b) => `${b.date} ${b.time} ${b.id}`.localeCompare(`${a.date} ${a.time} ${a.id}`)), logs,
     finance, expense, manualCashOut, operatingProfit: finance.contribution === null ? null : finance.contribution - expense.total,
     days: [...days].map(([date, value]) => ({ date, ...value })), methods: ranked(methods), cashiers: ranked(cashiers), orderTypes: ranked(orderTypes),

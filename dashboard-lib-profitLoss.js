@@ -1,4 +1,4 @@
-import { refundAmount } from '/dashboard-lib-refundReports.js';
+import { verifiedSaleRefund } from '/dashboard-sales-refund-amount.js';
 import { readReceiptCost, readCostReturn } from '/dashboard-lib-paymentCost.js';
 import { isImportedHistory, historicalTenderSnapshot } from '/dashboard-lib-importedHistory.js';
 
@@ -46,6 +46,7 @@ export function calculateProfitLoss(sales, logs = []) {
     revenue: 0, cogs: 0, mdr: 0, grossProfit: 0, contribution: 0, margin: null,
     issues: [], complete: true };
   let provisionalReceiptCost = false;
+  let unknownRefund = false;
   const issues = new Set();
   let costUnknown = false;
   function costIssue(message) {
@@ -55,8 +56,12 @@ export function calculateProfitLoss(sales, logs = []) {
   for (const sale of sales) {
     if (!amount(sale.total)) { costIssue('Ada nominal transaksi tidak valid.'); continue; }
     const total = Number(sale.total);
-    const refund = refundAmount(sale, logs);
-    if (refund === null) issues.add('Ada refund lama yang perlu direkonsiliasi.');
+    const refund = verifiedSaleRefund(sale, logs);
+    if (refund === null) {
+      unknownRefund = true;
+      const legacyRefund = !Number(sale.refund_revision) && ['PARTIAL_REFUND', 'REFUNDED'].includes(sale.status);
+      issues.add(legacyRefund ? 'Ada refund lama yang perlu direkonsiliasi.' : 'Ada refund yang perlu direkonsiliasi.');
+    }
     const kept = total > 0 ? (total - (refund ?? 0)) / total : 1;
     const parts = {};
     for (const key of ['subtotal', 'discount', 'tax', 'service', 'payment_surcharge', 'mdr_fee']) {
@@ -112,7 +117,7 @@ export function calculateProfitLoss(sales, logs = []) {
   result.complete = !issues.size;
   result.costProvisional = provisionalReceiptCost;
   result.margin = result.complete && result.revenue > 0 ? result.contribution / result.revenue * 100 : null;
-  if (sales.some(isImportedHistory)) {
+  if (unknownRefund || sales.some(isImportedHistory)) {
     // Keep the established native calculations above, but never expose partial
     // accumulator values as complete historical totals. Propagate unknowns to
     // dependent figures, also for incomplete native rows in the same period.
@@ -122,8 +127,9 @@ export function calculateProfitLoss(sales, logs = []) {
         for (const key of ['receipts', 'refunds', 'netReceipts', 'subtotal', 'discount', 'rounding', 'tax', 'service', 'surcharge', 'revenue', 'cogs', 'mdr']) unknown.add(key);
         issues.add('Ada identitas atau alokasi pembayaran riwayat impor yang belum terverifikasi.');
       }
-      if (refundAmount(sale, logs) === null) {
-        for (const key of ['refunds', 'netReceipts', 'tax', 'service', 'surcharge', 'revenue', 'cogs']) unknown.add(key);
+      if (verifiedSaleRefund(sale, logs) === null) {
+        for (const key of ['refunds', 'netReceipts', 'tax', 'service', 'surcharge', 'revenue']) unknown.add(key);
+        if (isImportedHistory(sale)) unknown.add('cogs');
       }
       for (const [source, field] of [['subtotal', 'subtotal'], ['discount', 'discount'], ['tax', 'tax'], ['service', 'service'], ['payment_surcharge', 'surcharge'], ['mdr_fee', 'mdr']]) {
         if (!amount(sale[source])) { unknown.add(field); if (field !== 'mdr') { unknown.add('rounding'); unknown.add('revenue'); } }

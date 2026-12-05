@@ -67,6 +67,9 @@ export function prepareProductUnits(data, outlet, draft, existing, tiers, newUni
     expected_catalog_version:previous?.catalog_version ?? 0, units:created.map(record => ({record, expected_version:0})),
     item:{base_unit_id:base.id, purchase_units:normalized.item.purchase_units, levels:normalized.item.levels},
     catalog:{version:1, product_id:product.id, inventory_item_version:item.version, unit_order:normalized.catalog.unit_order, options:normalized.catalog.options}};
+  if (!setup.dashboard_unit_live && setup.capability?.dashboard_unit_opt_in_v1 === true) {
+    request.activate_for_checkout = true;
+  }
   return {args:{p_outlet_id:outlet.id, p_product:payload, p_expected_updated_at:existing?.updated_at || null, p_request:request}, changes};
 }
 
@@ -76,7 +79,14 @@ export function productUnitsSection(data, outlet, product) {
   if (item && (!item.is_sellable || item.consumption_mode !== 'stock')) return '';
   const configured = data.multiUnitCatalogs.some(c => c.product_id === product.id);
   const readyToApply = data.inventorySetup.dashboard_unit_live === true && data.preparedUnitProducts?.includes(product.id);
-  const scopeNote = readyToApply ? 'Konfigurasi sudah disiapkan. Simpan produk untuk menerapkan satuan ini di kasir.' : data.inventorySetup.dashboard_unit_live === true ? 'Pengaturan berlaku di kasir setelah sinkronisasi.' : 'Pengaturan disimpan di dashboard. Pilihan satuan akan tersedia di kasir setelah multi satuan diaktifkan untuk outlet ini.';
+  let scopeNote = 'Pengaturan disimpan di dashboard. Pilihan satuan akan tersedia di kasir setelah multi satuan diaktifkan untuk outlet ini.';
+  if (readyToApply) {
+    scopeNote = 'Simpan produk untuk menerapkan satuan yang sudah disiapkan, lalu sinkronkan kasir.';
+  } else if (data.inventorySetup.dashboard_unit_live === true) {
+    scopeNote = 'Pengaturan berlaku di kasir setelah sinkronisasi.';
+  } else if (data.inventorySetup.capability?.dashboard_unit_opt_in_v1 === true) {
+    scopeNote = 'Simpan produk untuk mengaktifkan multi satuan, lalu sinkronkan kasir agar pilihan kemasan muncul.';
+  }
   return `<section class="ops-product-unit-section" data-product-units><label class="ops-unit-choice"><input type="checkbox" data-unit-enabled ${configured ? 'checked disabled' : ''}><span><strong>Multi satuan</strong><small>Jual produk per satuan atau kemasan, hingga 5 tingkat. Stok dihitung dalam satuan dasar.</small><small>${scopeNote}</small></span></label><div data-unit-fields hidden></div></section>`;
 }
 
@@ -87,6 +97,8 @@ export function mountProductUnits(panel, {data, outlet, product, existing, clien
   const form = panel.querySelector('[data-ops-product-form]');
   const registry = data.inventorySetup.units, newUnits = new Map();
   const tiers = initialProductTiers(data, product);
+  const firstLiveSave = existing && (data.inventorySetup.dashboard_unit_live || data.inventorySetup.capability?.dashboard_unit_opt_in_v1)
+    && (!data.multiUnitCatalogs.some(c => c.product_id === product.id) || data.preparedUnitProducts?.includes(product.id));
   let reviewed = '', pending = null;
   const capture = () => {
     for (const input of body.querySelectorAll('[data-unit-field]')) tiers[Number(input.dataset.index)][input.dataset.unitField] = input.value;
@@ -113,6 +125,9 @@ export function mountProductUnits(panel, {data, outlet, product, existing, clien
     if (!toggle.checked) {body.replaceChildren(); return;}
     const codes=[...new Set([...registry.filter(u=>u.is_active).map(u=>u.code),'pcs','lusin','box','kardus','g','kg'])];
     body.innerHTML=`<datalist id="ops-sale-unit-codes">${codes.map(code=>`<option value="${h(code)}"></option>`).join('')}</datalist><p class="ops-footnote">Isi konversi berdasarkan tingkat sebelumnya dan tetapkan harga jual tiap kemasan.</p>${tiers.map((row,i)=>`<fieldset class="ops-unit-tier"><legend>Tingkat ${i+2}</legend><div class="ops-form-grid"><label class="field ops-field"><span>Nama atau kode satuan</span><input class="input" data-unit-field="code" data-index="${i}" list="ops-sale-unit-codes" maxlength="20" value="${h(row.code)}" ${row.unit_id?'readonly':''} placeholder="Contoh: kardus"></label><label class="field ops-field"><span data-unit-label="${i}">Isi per kemasan</span><input class="input" data-unit-field="quantity_in_previous" data-index="${i}" inputmode="decimal" value="${h(flatDecimal(row.quantity_in_previous))}"><small data-unit-hint="${i}"></small></label><label class="field ops-field"><span>Harga jual kemasan (Rp)</span><input class="input" data-unit-field="price" data-index="${i}" inputmode="numeric" value="${h(row.price)}"></label><label class="field ops-field"><span>SKU / barcode kemasan (opsional)</span><input class="input" data-unit-field="sku" data-index="${i}" maxlength="80" value="${h(row.sku)}"></label></div>${i===tiers.length-1?'<button type="button" class="ops-text-button" data-unit-remove>Hapus tingkat terakhir</button>':''}</fieldset>`).join('')}<button type="button" class="btn btn-secondary" data-unit-add ${tiers.length>=4?'disabled':''}>Tambah tingkat satuan</button><div data-unit-review></div>`;
+    if (firstLiveSave) {
+      body.insertAdjacentHTML('afterbegin','<p class="ops-footnote" data-unit-activation-note>Sebelum mengaktifkan satuan produk ini, sinkronkan semua perangkat kasir sampai antreannya kosong dan tutup shift. Penjualan offline baru terlihat di dashboard setelah terkirim.</p>');
+    }
     updateHints();
   }
   toggle.addEventListener('change',render,{signal});
@@ -169,6 +184,7 @@ export function mountProductUnits(panel, {data, outlet, product, existing, clien
       saved.product.unit===args.p_product.unit && saved.product.sku===args.p_product.sku &&
       (!Object.hasOwn(args.p_product,'online_order_prices') || sameOnlineOrderPrices(saved.product.online_order_prices,args.p_product.online_order_prices));
     if (saved?.atomic!==true || saved.outlet_id!==outlet.id || saved.operation_id!==pending.id || !productMatches ||
+        (args.p_request.activate_for_checkout && saved.dashboard_unit_live !== true) ||
         saved.catalog?.product_id!==product.id || !Number.isSafeInteger(catalogVersion) || catalogVersion<(promoted?1:args.p_request.expected_catalog_version+1) ||
         !optionsMatch || JSON.stringify(saved.catalog.unit_order)!==JSON.stringify(requested.unit_order)) {
       throw new Error('Bukti penyimpanan satuan belum sesuai. Muat ulang produk untuk memeriksa data tersimpan.');

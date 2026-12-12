@@ -4491,6 +4491,31 @@
           "value": "no-store"
         }
       ]
+    },
+    {
+      "source": "/kasir-_expo-static-js-web-entry-05ad30371b437c5cf812843bd282dda3.js",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'sha256-67fhrP0+BkBqmgGGXTtgiVO/9EQs3QruYNU/7fnRkI8='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://pjycdyrwdcjhxmdjzxto.supabase.co wss://pjycdyrwdcjhxmdjzxto.supabase.co blob: data:; img-src 'self' data: blob: https://pjycdyrwdcjhxmdjzxto.supabase.co; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=()"
+        }
+      ]
     }
   ],
   "rewrites": [
@@ -5633,6 +5658,10 @@
     {
       "source": "/kasir/offline-worker.js",
       "destination": "/kasir-offline-worker.js"
+    },
+    {
+      "source": "/kasir/_expo/static/js/web/entry-05ad30371b437c5cf812843bd282dda3.js",
+      "destination": "/kasir-_expo-static-js-web-entry-05ad30371b437c5cf812843bd282dda3.js"
     }
   ],
   "redirects": [

@@ -261,3 +261,29 @@
 .ops-online-settings .ops-online-catalog .ops-form-grid { margin: 16px 0; }
 .ops-online-settings .ops-online-pagination { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
 .ops-online-settings [hidden], .ops-online-prices [hidden] { display: none !important; }
+
+.ops-extra-library { margin-top: 0; }
+.ops-extra-toolbar, .ops-extra-group-header, .ops-extra-rules, .ops-extra-editor-actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px;
+}
+.ops-extra-toolbar, .ops-extra-group-header { justify-content: space-between; }
+.ops-extra-toolbar { margin: 12px 0; }
+.ops-extra-toolbar p, .ops-extra-preview {
+  margin: 0; font-size: 12px; line-height: 1.6; color: #4e6258; overflow-wrap: anywhere;
+}
+.ops-extra-toolbar p { flex: 1 1 180px; }
+.ops-extra-group { border-top: 1px solid #e6ebe8; padding: 10px 0; overflow-wrap: anywhere; }
+.ops-extra-group-header > label:first-child { width: auto; flex: 1 1 140px; }
+.ops-extra-rules > label:first-child { width: auto; font-weight: 400; }
+.ops-extra-edit { background: #f7faf8; border: 1px solid #dce5df; border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+.ops-extra-option { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; align-items: end; gap: 10px; margin: 12px 0; }
+.ops-extra-edit .ops-field { display: flex; flex-direction: column; align-items: stretch; gap: 6px; margin: 0; }
+.ops-extra-edit .ops-field input { width: 100%; height: 44px; min-width: 0; }
+.ops-extra-editor-actions { justify-content: flex-end; margin-top: 12px; }
+.ops-product-extras button { min-height: 40px; }
+.ops-product-extras button:disabled { opacity: .55; cursor: default; }
+.ops-product-extras [hidden] { display: none !important; }
+@media (max-width: 540px) {
+  .ops-extra-option { grid-template-columns: minmax(0, 1fr); }
+  .ops-extra-option button { justify-self: start; }
+}

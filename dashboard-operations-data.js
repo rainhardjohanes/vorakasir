@@ -5,6 +5,7 @@ import { negotiationConfig } from '/dashboard-lib-productNegotiation.js';
 import { validateRegisterCloseSchedule } from '/dashboard-lib-registerCloseSchedule.js';
 // Owner backoffice operations. RLS remains the authority; every request also carries outlet scope.
 export const PRODUCT_FIELDS = 'id,outlet_id,name,sku,category,unit,price,buy_price,stock,track_stock,image_uri,icon,extras,is_favorite,negotiation_enabled,max_negotiation_percent,updated_at,deleted_at';
+const EXTRA_GROUP_FIELDS = 'id,outlet_id,name,options';
 const ONLINE_ORDER_PRODUCT_FIELDS = PRODUCT_FIELDS + ',online_order_prices';
 export const STAFF_FIELDS = 'id,outlet_id,name,role,updated_at,deleted_at';
 const SETTINGS_FIELDS = 'id,outlet_id,profile_data,tax_config,rounding_config,payment_methods,receipt_data';
@@ -181,6 +182,77 @@ function workbookNumber(value,label,max){
   return number(typeof value==='string'?value.replace(',','.'):value,label,max);
 }
 export const newId=prefix=>`${prefix}-${crypto.randomUUID()}`;
+function extraGroupOptions(draftOptions, previousOptions) {
+  if (!Array.isArray(draftOptions) || !draftOptions.length) throw new Error('Tambahkan minimal satu pilihan ekstra.');
+  const names = new Set();
+  const reused = new Set();
+  return draftOptions.map(option => {
+    if (typeof option?.name !== 'string') throw new Error('Nama pilihan ekstra wajib diisi.');
+    const name = text(option.name, 'Nama pilihan ekstra');
+    const nameKey = name.toLowerCase();
+    if (names.has(nameKey)) throw new Error('Nama pilihan dalam satu grup ekstra harus berbeda.');
+    names.add(nameKey);
+
+    const input = option.price;
+    const price = typeof input === 'string' && /^\d+$/.test(input.trim()) ? Number(input) : input;
+    if (!Number.isSafeInteger(price) || price < 0) throw new Error('Harga pilihan ekstra harus berupa rupiah utuh, minimal 0.');
+
+    const index = option.originalIndex ?? previousOptions.findIndex(previous => previous?.name === name);
+    if (option.originalIndex != null && (!Number.isInteger(index) || index < 0 || index >= previousOptions.length || reused.has(index))) {
+      throw new Error('Pilihan ekstra asal tidak tersedia. Muat ulang grup ekstra.');
+    }
+    const previous = index >= 0 && !reused.has(index) ? previousOptions[index] : null;
+    if (previous) reused.add(index);
+    return {...(previous && typeof previous === 'object' && !Array.isArray(previous) ? previous : {}), name, price};
+  });
+}
+
+function extraOptionsSignature(options) {
+  // Postgres jsonb can return object keys in a different order than the request.
+  return JSON.stringify(options, (_, value) => value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+    : value);
+}
+
+export async function saveExtraGroup(client, user, outlet, draft, existing, signal) {
+  scope(user, outlet);
+  if (typeof draft?.name !== 'string') throw new Error('Nama grup ekstra wajib diisi.');
+  if (existing) {
+    ownRow(existing, outlet);
+    if (typeof existing.id !== 'string' || !existing.id.trim() || typeof existing.name !== 'string' ||
+      !Object.hasOwn(existing, 'options') || draft.id != null && draft.id !== existing.id) {
+      throw new Error('Identitas grup ekstra berubah. Muat ulang sebelum menyimpan.');
+    }
+  }
+  const id = existing ? existing.id : text(draft.id, 'ID grup ekstra');
+  const previousOptions = Array.isArray(existing?.options) ? existing.options : [];
+  const name = text(draft.name, 'Nama grup ekstra');
+  const options = extraGroupOptions(draft.options, previousOptions);
+  const scoped = query => query.eq('id', id).eq('outlet_id', outlet.id);
+  await verifyOwner(client, user, outlet, signal);
+
+  let saved;
+  if (existing) {
+    saved = await result(scoped(client.from('extras_library').update({name, options}))
+      .eq('name', existing.name).eq('options', JSON.stringify(existing.options))
+      .select(EXTRA_GROUP_FIELDS).maybeSingle(), signal);
+  } else {
+    try {
+      saved = await result(client.from('extras_library').insert({id, outlet_id:outlet.id, name, options})
+        .select(EXTRA_GROUP_FIELDS).single(), signal);
+    } catch (error) {
+      if (error?.code !== '23505') throw error;
+    }
+  }
+  // An already committed retry can have no match for the old version or hit the existing ID.
+  saved ??= await result(scoped(client.from('extras_library').select(EXTRA_GROUP_FIELDS)).maybeSingle(), signal);
+  if (saved) ownRow(saved, outlet);
+  if (!saved || saved.id !== id || saved.name !== name || extraOptionsSignature(saved.options) !== extraOptionsSignature(options)) {
+    throw new Error('Grup ekstra berubah atau penyimpanannya belum dapat dikonfirmasi. Muat ulang daftar ekstra lalu coba lagi.');
+  }
+  return saved;
+}
+
 export function productPayload(draft,outletId,existing){
   const out={name:text(draft.name,'Nama produk'),sku:text(draft.sku,'SKU',100),category:text(draft.category,'Kategori'),unit:text(draft.unit||'Pcs','Satuan',40),price:number(draft.price,'Harga jual')};
   const negotiationChanged=!existing||['negotiation_enabled','max_negotiation_percent'].some(key=>Object.hasOwn(draft,key)&&(key==='negotiation_enabled'?draft[key]!==existing[key]:Number(draft[key])!==Number(existing[key]??0)));

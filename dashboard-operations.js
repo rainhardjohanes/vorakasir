@@ -1,12 +1,13 @@
 import { renderOnlineOrderPricing, mountOnlineOrderPricing, renderOnlineOrderSettings, mountOnlineOrderSettings } from '/dashboard-online-order-pricing.js';
 import { onlineOrderEntitled, saveOnlineOrderPlatforms, saveOnlineProductPrices } from '/dashboard-operations-data.js';
-import { loadOperations, saveProduct, deleteProduct, addCategory, saveStaff, deleteStaff, patchSettings, savePayment, uploadLogo, PAYMENT_TYPES, newId, prepareImportRows, runImport, hasSpecialPricing, hasCommissionPilot } from '/dashboard-operations-data.js';
+import { loadOperations, saveProduct, saveExtraGroup, deleteProduct, addCategory, saveStaff, deleteStaff, patchSettings, savePayment, uploadLogo, PAYMENT_TYPES, newId, prepareImportRows, runImport, hasSpecialPricing, hasCommissionPilot } from '/dashboard-operations-data.js';
 import { outletDisplayName } from '/dashboard-data.js';
 import { createProductWorkbook, productWorkbookParts, readProductWorkbook } from '/dashboard-product-workbook.js';
 import { specialPricingShell, mountSpecialPricing } from '/dashboard-special-pricing.js';
 import { commissionShell, mountCommissions } from '/dashboard-commissions.js';
 import { negotiationConfig, minimumNegotiatedPrice } from '/dashboard-lib-productNegotiation.js';
 import { getRegisterCloseSchedule } from '/dashboard-lib-registerCloseSchedule.js';
+import { mountProductExtraEditor } from '/dashboard-product-extra-editor.js';
 export { loadOperations };
 /** Keep the real attached download target alive so WebKit can finish saving. */
 export function downloadXlsxFile(bytes, filename) {
@@ -90,7 +91,7 @@ function productRows(){
   }).join('');
 }
 function pagination(){const pages=Math.max(1,Math.ceil(filtered().length/50));return `<button class="btn btn-secondary" data-ops="prev-page" ${state.page===0?'disabled':''}>Sebelumnya</button><span>Halaman ${state.page+1} / ${pages}</span><button class="btn btn-secondary" data-ops="next-page" ${state.page>=pages-1?'disabled':''}>Berikutnya</button>`;}
-function productsView(){const products=state.data.products;return `<section class="ops-page" data-ops-view="products">${heading('KATALOG OUTLET','','',button('Impor produk','import-options','secondary','up')+button('Ekspor produk','export-products','secondary','down')+button('Tambah produk','add-product','primary','plus')+(pricingAllowed()?button('Harga spesial','special-prices','secondary','percent'):''))}<div class="ops-metrics">${[['box','Total produk',products.length,'produk','Tercatat di outlet ini'],['layers','Stok dipantau',products.filter(p=>p.track_stock).reduce((s,p)=>s+Number(p.stock||0),0),'item','Produk dengan monitor persediaan'],['alert','Stok perlu perhatian',products.filter(p=>p.track_stock&&Number(p.stock)<=10).length,'produk','Tersisa 10 item atau kurang']].map(([i,t,n,u,d])=>`<article class="card ops-metric"><span class="ops-metric-icon">${icon(i)}</span><div><span>${t}</span><strong>${n}<small>${u}</small></strong><p>${d}</p></div></article>`).join('')}</div><section class="card ops-products-card"><div class="ops-table-top"><div class="ops-tabs">${[['all','Semua produk'],['tracked','Stok dipantau'],['low','Stok menipis']].map(([k,t])=>`<button type="button" class="${state.tab===k?'active':''}" data-ops="product-tab" data-tab="${k}">${t}</button>`).join('')}</div></div><div class="ops-filter-row"><label class="ops-search">${icon('search')}<input type="search" data-ops-search placeholder="Cari nama produk atau SKU…" aria-label="Cari produk" value="${escape(state.search)}"></label><select class="input ops-category-filter" data-ops-category aria-label="Filter kategori"><option value="all">Semua kategori</option>${state.data.categories.map(c=>`<option value="${escape(c.name)}" ${c.name===state.category?'selected':''}>${escape(c.name)}</option>`).join('')}</select>${button('Tambah kategori','add-category','secondary','plus')}</div><div class="table-wrap ops-table-wrap"><table class="ops-table"><thead><tr><th>Nama produk</th><th>Kategori</th><th>Harga jual</th><th>Harga pokok</th><th>Stok</th><th>Persediaan</th><th>Aksi</th></tr></thead><tbody data-ops-products>${productRows()}</tbody></table></div><div class="ops-table-bottom"><span data-ops-count>${filtered().length} dari ${products.length} produk</span><div class="ops-pagination" data-ops-pagination>${pagination()}</div></div></section></section>`;}
+function productsView(){const products=state.data.products;return `<section class="ops-page" data-ops-view="products">${heading('KATALOG OUTLET','','',button('Impor produk','import-options','secondary','up')+button('Ekspor produk','export-products','secondary','down')+button('Tambah produk','add-product','primary','plus')+button('Kelola ekstra','manage-extras','secondary','layers')+(pricingAllowed()?button('Harga spesial','special-prices','secondary','percent'):''))}<div class="ops-metrics">${[['box','Total produk',products.length,'produk','Tercatat di outlet ini'],['layers','Stok dipantau',products.filter(p=>p.track_stock).reduce((s,p)=>s+Number(p.stock||0),0),'item','Produk dengan monitor persediaan'],['alert','Stok perlu perhatian',products.filter(p=>p.track_stock&&Number(p.stock)<=10).length,'produk','Tersisa 10 item atau kurang']].map(([i,t,n,u,d])=>`<article class="card ops-metric"><span class="ops-metric-icon">${icon(i)}</span><div><span>${t}</span><strong>${n}<small>${u}</small></strong><p>${d}</p></div></article>`).join('')}</div><section class="card ops-products-card"><div class="ops-table-top"><div class="ops-tabs">${[['all','Semua produk'],['tracked','Stok dipantau'],['low','Stok menipis']].map(([k,t])=>`<button type="button" class="${state.tab===k?'active':''}" data-ops="product-tab" data-tab="${k}">${t}</button>`).join('')}</div></div><div class="ops-filter-row"><label class="ops-search">${icon('search')}<input type="search" data-ops-search placeholder="Cari nama produk atau SKU…" aria-label="Cari produk" value="${escape(state.search)}"></label><select class="input ops-category-filter" data-ops-category aria-label="Filter kategori"><option value="all">Semua kategori</option>${state.data.categories.map(c=>`<option value="${escape(c.name)}" ${c.name===state.category?'selected':''}>${escape(c.name)}</option>`).join('')}</select>${button('Tambah kategori','add-category','secondary','plus')}</div><div class="table-wrap ops-table-wrap"><table class="ops-table"><thead><tr><th>Nama produk</th><th>Kategori</th><th>Harga jual</th><th>Harga pokok</th><th>Stok</th><th>Persediaan</th><th>Aksi</th></tr></thead><tbody data-ops-products>${productRows()}</tbody></table></div><div class="ops-table-bottom"><span data-ops-count>${filtered().length} dari ${products.length} produk</span><div class="ops-pagination" data-ops-pagination>${pagination()}</div></div></section></section>`;}
 function business(){
   const p=profile(),schedule=getRegisterCloseSchedule(p);
   const zones=[['Asia/Jakarta','WIB · Jakarta'],['Asia/Makassar','WITA · Makassar'],['Asia/Jayapura','WIT · Jayapura']];
@@ -250,6 +251,30 @@ export function bindOperations(container,api){
       onClose:()=>{unitCleanup?.();unitCleanup=null;modalController.abort();api.closeModal();},
     });
   }
+  function extraEditor(panel, assignments) {
+    const host = panel.querySelector('[data-extra-library]');
+    const signal = modalController.signal;
+    return mountProductExtraEditor(host, {
+      groups: api.data.extras || [], assignments, signal,
+      active: () => current() && host.isConnected && !signal.aborted,
+      nextId: () => newId('EX'),
+      saveGroup: (draft, existing) => saveExtraGroup(...context(), draft, existing, signal),
+      onSaved: saved => {
+        api.data.extras = [...(api.data.extras || []).filter(group => group.id !== saved.id), saved];
+        toast('Grup ekstra tersimpan.');
+      },
+    });
+  }
+  function extraLibraryModal() {
+    const panel = modal({
+      title: 'Kelola ekstra produk',
+      description: 'Grup ekstra tersedia untuk produk di outlet ' + api.outlet.name + '.',
+      content: '<section class="ops-product-extras ops-extra-library" data-extra-library></section>',
+      footer: button('Tutup','modal-close'),
+    });
+    extraEditor(panel);
+    on(panel, 'click', closeAction);
+  }
   function productModal(id){
     const existing=api.data.products.find(p=>p.id===id);const p=existing||{id:newId('P'),name:'',sku:'',category:api.data.categories[0]?.name||'',unit:'Pcs',price:'',buy_price:0,stock:0,track_stock:false,extras:[]};
     const lockedByPlan=api.data.lockedUnitProductIds?.includes(p.id)===true;
@@ -258,11 +283,19 @@ export function bindOperations(container,api){
     const editCatalog=unitLocked && !!api.unitPilot?.canConfigureProductUnits(api.data,api.outlet);
     const readOnlyUnit=unitConfigured?' readonly':'';
     const onlineCatalog=onlineOrderEntitled(api.data,api.outlet) ? api.data.onlineOrderCatalog : null;
-    const selected=new Map((p.extras||[]).map(extra=>[typeof extra==='string'?extra:extra.id,typeof extra==='string'?{id:extra,required:false,multiple:false}:extra]));
-    const panel=modal({title:existing?'Edit produk':'Tambah produk',description:'Perubahan akan tersimpan di outlet '+api.outlet.name+'.',content:`<form class="ops-modal-form" data-ops-product-form><div class="ops-form-grid">${input('Nama produk','name',p.name,'text','required maxlength="200"')}${input('SKU / barcode','sku',p.sku,'text','required maxlength="100"'+readOnlyUnit)}<label class="field ops-field"><span>Kategori</span><select class="input" name="category" required>${api.data.categories.map(c=>`<option value="${escape(c.name)}" ${p.category===c.name?'selected':''}>${escape(c.name)}</option>`).join('')}</select></label>${input('Satuan','unit',p.unit,'text','required maxlength="40"'+readOnlyUnit)}${input('Harga jual (Rp)','price',p.price,'number','min="0" max="1000000000000" step="0.01" required'+(editCatalog?'':readOnlyUnit))}${input('Harga pokok (Rp)','buy_price',p.buy_price||0,'number','min="0" max="1000000000000" step="0.01" required')}${input(existing?'Saldo stok (hanya baca)':'Stok awal','stock',p.stock||0,'number',`min="0" max="2147483647" step="1" required ${existing?'readonly':''}`)}<div class="ops-setting-row"><div><h3>Monitor persediaan</h3><p>Stok berkurang mengikuti penjualan.</p></div>${toggle('track_stock',p.track_stock,'Monitor persediaan',unitConfigured?'disabled':'')}</div></div>${api.unitPilot?.productUnitsSection(api.data,api.outlet,p)||''}${renderOnlineOrderPricing(onlineCatalog,p)}${renderProductNegotiation(p)}${api.data.extras.length?`<details class="ops-product-extras"><summary>Ekstra produk (${api.data.extras.length} grup tersedia)</summary>${api.data.extras.map(extra=>{const value=selected.get(extra.id);return `<fieldset><label><input type="checkbox" data-extra-id="${escape(extra.id)}" ${value?'checked':''}>${escape(extra.name)}</label><label><input type="checkbox" data-extra-required="${escape(extra.id)}" ${value?.required?'checked':''}>Wajib dipilih</label><label><input type="checkbox" data-extra-multiple="${escape(extra.id)}" ${value?.multiple?'checked':''}>Bisa pilih lebih dari satu</label></fieldset>`;}).join('')}</details>`:''}<div class="ops-note">${icon('info')}${lockedByPlan?'Produk ini memiliki multi satuan. Paket Premium diperlukan untuk mengubah harga dasar, SKU, atau satuannya. ':unitLocked&&!editCatalog?'Harga dan konversi diatur melalui Satuan & harga. ':''}${existing?'Saldo stok tidak ditimpa. Sinkronkan transaksi semua perangkat sebelum mengubah HPP atau monitor persediaan. Foto dan data produk lain dipertahankan.':'Produk baru menggunakan stok awal yang Anda masukkan. Pastikan kategori sudah tersedia.'}</div><p class="ops-inline-error" data-ops-form-error role="alert" hidden></p></form>`,footer:`${existing&&!unitConfigured?button('Hapus produk','delete-product','secondary'):''}${button('Batal','modal-close')}${button('Simpan produk','save-product','primary')}`});
+    const panel=modal({title:existing?'Edit produk':'Tambah produk',description:'Perubahan akan tersimpan di outlet '+api.outlet.name+'.',content:`<form class="ops-modal-form" data-ops-product-form><div class="ops-form-grid">${input('Nama produk','name',p.name,'text','required maxlength="200"')}${input('SKU / barcode','sku',p.sku,'text','required maxlength="100"'+readOnlyUnit)}<label class="field ops-field"><span>Kategori</span><select class="input" name="category" required>${api.data.categories.map(c=>`<option value="${escape(c.name)}" ${p.category===c.name?'selected':''}>${escape(c.name)}</option>`).join('')}</select></label>${input('Satuan','unit',p.unit,'text','required maxlength="40"'+readOnlyUnit)}${input('Harga jual (Rp)','price',p.price,'number','min="0" max="1000000000000" step="0.01" required'+(editCatalog?'':readOnlyUnit))}${input('Harga pokok (Rp)','buy_price',p.buy_price||0,'number','min="0" max="1000000000000" step="0.01" required')}${input(existing?'Saldo stok (hanya baca)':'Stok awal','stock',p.stock||0,'number',`min="0" max="2147483647" step="1" required ${existing?'readonly':''}`)}<div class="ops-setting-row"><div><h3>Monitor persediaan</h3><p>Stok berkurang mengikuti penjualan.</p></div>${toggle('track_stock',p.track_stock,'Monitor persediaan',unitConfigured?'disabled':'')}</div></div>${api.unitPilot?.productUnitsSection(api.data,api.outlet,p)||''}${renderOnlineOrderPricing(onlineCatalog,p)}${renderProductNegotiation(p)}<details class="ops-product-extras" open><summary>Ekstra produk</summary><div data-extra-library></div></details><div class="ops-note">${icon('info')}${lockedByPlan?'Produk ini memiliki multi satuan. Paket Premium diperlukan untuk mengubah harga dasar, SKU, atau satuannya. ':unitLocked&&!editCatalog?'Harga dan konversi diatur melalui Satuan & harga. ':''}${existing?'Saldo stok tidak ditimpa. Sinkronkan transaksi semua perangkat sebelum mengubah HPP atau monitor persediaan. Foto dan data produk lain dipertahankan.':'Produk baru menggunakan stok awal yang Anda masukkan. Pastikan kategori sudah tersedia.'}</div><p class="ops-inline-error" data-ops-form-error role="alert" hidden></p></form>`,footer:`${existing&&!unitConfigured?button('Hapus produk','delete-product','secondary'):''}${button('Batal','modal-close')}${button('Simpan produk','save-product','primary')}`});
     const onlinePricing=onlineCatalog ? mountOnlineOrderPricing(panel,onlineCatalog,onlineOptions(modalController.signal)) : null;
     const productUnits=api.unitPilot?.mountProductUnits(panel,{data:api.data,outlet:api.outlet,product:p,existing,client:api.client,signal:modalController.signal});
-    async function save(event){event.preventDefault();const form=panel.querySelector('form');if(!form.reportValidity())return;const fields=new FormData(form);const knownIds=new Set(api.data.extras.map(e=>e.id));const extras=(p.extras||[]).filter(e=>!knownIds.has(typeof e==='string'?e:e.id));for(const checkbox of form.querySelectorAll('[data-extra-id]'))if(checkbox.checked){const id=checkbox.dataset.extraId;extras.push({...selected.get(id),id,required:[...form.querySelectorAll('[data-extra-required]')].find(el=>el.dataset.extraRequired===id).checked,multiple:[...form.querySelectorAll('[data-extra-multiple]')].find(el=>el.dataset.extraMultiple===id).checked});}
+    const productExtras = extraEditor(panel, p.extras || []);
+    async function save(event) {
+      event.preventDefault();
+      if (busy || !current()) return;
+      const form = panel.querySelector('[data-ops-product-form]');
+      let extras;
+      try { extras = productExtras.readAssignments(); }
+      catch (error) { inlineError(panel, error); return; }
+      if (!form.reportValidity()) return;
+      const fields = new FormData(form);
       const onlineRules=onlinePricing?.readRules();
       if (onlinePricing && !onlineRules) return;
       const draft={...Object.fromEntries(fields),...(onlineRules?{online_order_prices:onlineRules}:{}),...(unitConfigured?{sku:p.sku,unit:p.unit,...(editCatalog?{}:{price:p.price})}:{}),id:p.id,track_stock:unitConfigured?!!p.track_stock:fields.get('track_stock')==='on',negotiation_enabled:fields.get('negotiation_enabled')==='on',extras};
@@ -373,6 +406,7 @@ export function bindOperations(container,api){
     if(action==='add-product'||action==='edit-product')productModal(el.dataset.id);
     if(action==='product-units')unitProductModal(el.dataset.id);
     if(action==='add-category')categoryModal();
+    if(action==='manage-extras')extraLibraryModal();
     if(action==='special-prices'&&hasSpecialPricing(api.data,api.outlet))api.navigate('settings?tab=pricing');
     if(action==='add-payment'||action==='edit-payment')paymentModal(el.dataset.id,el.dataset.group);
     if(action==='add-staff'||action==='edit-staff')staffModal(el.dataset.id);

@@ -1,8 +1,8 @@
-import {LEAD_STAGES,LEAD_LISTS,CALL_OUTCOMES,leadPayload,callPayload,leadError,leadBadge,callOptions,leadOptions,leadContactHint,leadHistory} from '/crm-telesales.js';
+import {LEAD_STAGES,LEAD_LISTS,CALL_OUTCOMES,leadPayload,callPayload,leadError,leadBadge,callOptions,leadOptions,leadContactHint,leadHistory,LITE_STAGES,LITE_CHANNELS,hasLiteConsent,liteLocalTime,liteContactArgs,liteContactTarget,liteUpdateArgs} from '/crm-telesales.js?v=20261226.2';
 import {canManageTier,validateEntitlement,tierPayload,tierError,tierBody,renewalTierPayload,validateTierRenewalResult} from '/crm-tiers.js';
 import { createAuth } from '/crm-auth.js';
-import { createApi } from '/crm-data.js';
-import { STATUS, USAGE_STAGES, USAGE_HELP, USAGE_SORTS, usageCount, saleDate, OUTCOME, ROLES, ROLE_HELP, PLANS, esc, money, date, remaining, customerExpiry, whatsapp, renewalPreview, renewalPayload, isRenewalConflict, allowedPages, humanError, DEMO_CATEGORIES, DEMO_STATUS, demoAccountPayload, demoRecovery, demoError, telesalesPayload, referralError } from '/crm-model.js';
+import { createApi } from '/crm-data.js?v=20261228.2';
+import { STATUS, USAGE_STAGES, USAGE_HELP, USAGE_SORTS, usageCount, saleDate, OUTCOME, ROLES, ROLE_HELP, PLANS, esc, money, date, remaining, customerExpiry, whatsapp, renewalPreview, renewalPayload, isRenewalConflict, allowedPages, humanError, DEMO_CATEGORIES, DEMO_STATUS, demoAccountPayload, demoRecovery, demoError, telesalesPayload, referralError } from '/crm-model.js?v=20261226.2';
 const app = document.querySelector('#app'),
   modalRoot = document.querySelector('#modal-root');
 const paths = {
@@ -35,6 +35,7 @@ const nav = {
   renewals: ['Perpanjangan', 'clock'],
   demos: ['Akun demo', 'spark'],
   telesales: ['Telesales', 'chat'],
+  lite: ['Prospek Lite', 'mail'],
   referrals: ['Tim & kode referral', 'users'],
   team: ['Tim & akses', 'shield'],
   audit: ['Log aktivitas', 'audit']
@@ -61,6 +62,8 @@ const state = {
   authBusy: false,
   authMessage: '',
   leadFilters: {stage:'all',list:'all',outcome:'all',owner:''},
+  liteFilters: {stage:'all',channel:'all',owner:''},
+  litePending: null,
   demo: freshDemo()
 };
 let auth,
@@ -68,6 +71,8 @@ let auth,
   authEpoch = 0,
   authorizeUser = null,
   searchTimer,
+  liteTimer,
+  litePoll,
   modalReturnFocus,
   logoutPromise;
 const uuid = () => crypto.randomUUID();
@@ -106,6 +111,8 @@ function clearPrivate() {
   state.data = null;
   state.demo = freshDemo();
   state.leadFilters = {stage:'all',list:'all',outcome:'all',owner:''};
+  state.liteFilters = {stage:'all',channel:'all',owner:''};
+  state.litePending = null;
   state.error = '';
   state.loading = false;
   state.search = '';
@@ -117,6 +124,8 @@ function clearPrivate() {
   state.menu = false;
   authorizeUser = null;
   clearTimeout(searchTimer);
+  clearTimeout(liteTimer);
+  litePoll = undefined;
   closeModal();
   document.querySelector('#toasts').replaceChildren();
 }
@@ -218,7 +227,7 @@ function render() {
   if (!state.session) return;
   const member = state.session.member;
   const pages = allowedPages(state.session.permissions);
-  app.innerHTML = `<div class="app-shell ${state.menu ? 'menu-open' : ''}"><button class="mobile-overlay" aria-label="Tutup navigasi" data-action="menu-close"></button><aside class="sidebar"><div class="brand"><img src="/crm-assets-vora-logo-transparent.png" alt="VORA"><span>CRM</span></div><div class="nav-label">WORKSPACE</div><nav class="nav-list" aria-label="Navigasi CRM">${pages.filter(p => !['referrals', 'team', 'audit'].includes(p)).map(p => navButton(p)).join('')}</nav>${pages.some(p => ['referrals', 'team', 'audit'].includes(p)) ? `<div class="nav-label">PENGELOLAAN</div><nav class="nav-list" aria-label="Pengelolaan CRM">${pages.filter(p => ['referrals', 'team', 'audit'].includes(p)).map(p => navButton(p)).join('')}</nav>` : ''}<div class="sidebar-bottom"><div class="row"><div class="member-avatar">${esc(initials(member.email))}</div><div class="member-copy"><strong>${esc(member.email?.split('@')[0] || 'Tim VORA')}</strong><small>${esc(ROLES[member.role] || member.role)}</small></div><button class="logout-button" data-action="logout" aria-label="Keluar" title="Keluar">${icon('logout')}</button></div><p class="sidebar-note">Ruang kerja internal VORA.<br>Akses sesuai peran Anda. · Versi 09.11.26.1</p></div></aside><div class="workspace"><header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <strong>${nav[state.page][0]}</strong></div><div class="mobile-brand"><button class="icon-button mobile-menu" data-action="menu" aria-label="Buka navigasi" aria-expanded="${state.menu}">${icon('menu')}</button><img src="/crm-assets-vora-logo-transparent.png" alt="VORA"><small>CRM</small></div><div class="topbar-right"><span class="today">${esc(date(new Date()))}</span><span class="private-label">${icon('lock')} INTERNAL ONLY</span></div></header><main id="main" class="main-content" tabindex="-1">${pageHeading()}${state.error ? `<div class="error page-error" role="alert">${esc(state.error)} <button class="link-button" data-action="refresh">Coba lagi</button></div>` : ''}<div id="page-content" ${state.loading ? 'aria-busy="true"' : ''}>${state.loading && !state.data ? loading() : pageContent()}</div></main></div></div>`;
+  app.innerHTML = `<div class="app-shell ${state.menu ? 'menu-open' : ''}"><button class="mobile-overlay" aria-label="Tutup navigasi" data-action="menu-close"></button><aside class="sidebar"><div class="brand"><img src="/crm-assets-vora-logo-transparent.png" alt="VORA"><span>CRM</span></div><div class="nav-label">WORKSPACE</div><nav class="nav-list" aria-label="Navigasi CRM">${pages.filter(p => !['referrals', 'team', 'audit'].includes(p)).map(p => navButton(p)).join('')}</nav>${pages.some(p => ['referrals', 'team', 'audit'].includes(p)) ? `<div class="nav-label">PENGELOLAAN</div><nav class="nav-list" aria-label="Pengelolaan CRM">${pages.filter(p => ['referrals', 'team', 'audit'].includes(p)).map(p => navButton(p)).join('')}</nav>` : ''}<div class="sidebar-bottom"><div class="row"><div class="member-avatar">${esc(initials(member.email))}</div><div class="member-copy"><strong>${esc(member.email?.split('@')[0] || 'Tim VORA')}</strong><small>${esc(ROLES[member.role] || member.role)}</small></div><button class="logout-button" data-action="logout" aria-label="Keluar" title="Keluar">${icon('logout')}</button></div><p class="sidebar-note">Ruang kerja internal VORA.<br>Akses sesuai peran Anda. · Versi 26.12.28.2</p></div></aside><div class="workspace"><header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <strong>${nav[state.page][0]}</strong></div><div class="mobile-brand"><button class="icon-button mobile-menu" data-action="menu" aria-label="Buka navigasi" aria-expanded="${state.menu}">${icon('menu')}</button><img src="/crm-assets-vora-logo-transparent.png" alt="VORA"><small>CRM</small></div><div class="topbar-right"><span class="today">${esc(date(new Date()))}</span><span class="private-label">${icon('lock')} INTERNAL ONLY</span></div></header><main id="main" class="main-content" tabindex="-1">${pageHeading()}${state.error ? `<div class="error page-error" role="alert">${esc(state.error)} <button class="link-button" data-action="refresh">Coba lagi</button></div>` : ''}<div id="page-content" ${state.loading ? 'aria-busy="true"' : ''}>${state.loading && !state.data ? loading() : pageContent()}</div></main></div></div>`;
 }
 function navButton(page) {
   return `<button class="nav-item ${state.page === page ? 'active' : ''}" data-action="nav" data-page="${page}" ${state.page === page ? 'aria-current="page"' : ''}>${icon(nav[page][1])}${nav[page][0]}</button>`;
@@ -231,6 +240,7 @@ function pageHeading() {
     renewals: ['LANGGANAN', 'Bantu bisnis terus berjalan.', 'Perpanjang outlet setelah pembayaran pengguna Anda verifikasi.'],
     demos: ['DEMONSTRASI VORA', 'Akun siap untuk demo.', 'Buat akun dengan katalog bergambar dan masa aktif 6 bulan.'],
     telesales: ['RUANG KERJA TELESALES', 'Setiap nomor, satu riwayat.', 'Catat prospek, hasil telepon, dan jadwal tindak lanjut dalam satu tempat.'],
+    lite: ['TELESALES  /  VORA LITE', 'Prospek Lite', 'Hanya pengguna yang menyetujui penawaran VORA. Hubungi lewat kanal yang mereka pilih.'],
     referrals: ['TELESALES & REFERRAL', 'Satu kode, hubungan yang berkelanjutan.', 'Kelola kode pendaftaran dan penanggung jawab pelanggan.'],
     team: ['PENGELOLAAN AKSES', 'Tim yang tepat, akses yang tepat.', 'Tentukan siapa yang dapat melihat data dan membantu pelanggan.'],
     audit: ['JEJAK AKTIVITAS', 'Setiap tindakan, tercatat.', 'Lihat perubahan akses, follow-up, dan perpanjangan oleh tim.']
@@ -238,16 +248,43 @@ function pageHeading() {
   const t = titles[state.page];
   return `<div class="page-heading"><div><div class="eyebrow">${t[0]}</div><h1>${t[1]}</h1><p>${t[2]}</p></div>${state.page === 'telesales' ? `<button class="button primary" data-action="add-lead">${icon('plus')} Tambah prospek</button>` : state.page === 'referrals' ? `<button class="button primary" data-action="add-telesales">${icon('plus')} Tambah telesales</button>` : state.page === 'team' ? `<button class="button primary" data-action="add-member">${icon('plus')} Tambah tim</button>` : `<button class="button" data-action="refresh" aria-label="Perbarui" ${state.loading ? 'disabled' : ''}>${icon('refresh')} <span class="refresh-text">Perbarui</span></button>`}</div>`;
 }
-async function loadPage() {
+// Only refresh while this directory is in use. Chain calls after completion
+// rather than overlapping requests on slower connections.
+function queueLiteRefresh(immediate = false) {
+  clearTimeout(liteTimer);
+  // Retire only the background read. Never interrupt an explicit save or
+  // contact request because the user switched tabs.
+  if (document.hidden && litePoll) {
+    state.loadId++;
+    litePoll.abort();
+    litePoll = undefined;
+  }
+  if (state.page !== 'lite' || !can('read_leads') || document.hidden ||
+      state.loading || litePoll) return;
+  if (immediate && !state.modal?.saving) return loadPage({autoLite:!!state.data});
+  liteTimer = setTimeout(() => queueLiteRefresh(true), 5000);
+}
+document.addEventListener('visibilitychange', () => queueLiteRefresh(true));
+window.addEventListener('online', () => queueLiteRefresh(true));
+
+async function loadPage({autoLite = false} = {}) {
   if (!state.session) return;
   const epoch = state.epoch,
     id = ++state.loadId,
     page = state.page;
-  state.loading = true;
-  state.error = '';
-  render();
+  const previous = autoLite ? state.data : null;
+  clearTimeout(liteTimer);
+  litePoll?.abort();
+  litePoll = autoLite ? new AbortController() : undefined;
+  if (!autoLite) {
+    state.loading = true;
+    state.error = '';
+    render();
+  }
   try {
-    const session = await api.session();
+    // The Lite list RPC rechecks membership, active agent and channel consent
+    // itself. Avoid a second session round trip on every automatic refresh.
+    const session = autoLite ? state.session : await api.session();
     if (epoch !== state.epoch || id !== state.loadId) return;
     if (!session?.member?.active) throw Object.assign(new Error('Akses akun sudah dinonaktifkan.'), {
       code: '42501'
@@ -260,6 +297,12 @@ async function loadPage() {
       state.demo = freshDemo();
       state.session = session;
       state.loading = false;
+      if (page === 'lite') {
+        state.litePending = null;
+        state.search = '';
+        state.offset = 0;
+        state.liteFilters = {stage:'all',channel:'all',owner:''};
+      }
       if (!allowedPages(session.permissions).includes(page)) state.page = session.permissions.renew ? 'renewals' : 'overview';
       return loadPage();
     }
@@ -272,7 +315,32 @@ async function loadPage() {
       return loadPage();
     }
     let data;
-    if (page === 'telesales') data = await api.leads({p_search:state.search,p_stage:state.leadFilters.stage,p_list:state.leadFilters.list,p_outcome:state.leadFilters.outcome,p_owner_id:state.leadFilters.owner||null,p_limit:25,p_offset:state.offset});else if (page === 'referrals') data = await api.telesales({p_search: state.search, p_status: state.status, p_limit: 25, p_offset: state.offset});else if (page === 'demos') data = await api.demos({p_limit: 25, p_offset: state.offset});else if (page === 'team') data = await api.members();else if (page === 'audit') data = await api.audit({
+    if (page === 'lite') {
+      const {stage, channel, owner} = state.liteFilters;
+      data = await api.liteLeads({p_search:state.search, p_stage:stage, p_channel:channel,
+        p_owner_id:owner || null, p_limit:25, p_offset:state.offset}, litePoll);
+      if (epoch !== state.epoch || id !== state.loadId) return;
+      if (previous && leadManager(data.permissions) !== leadManager(previous.permissions)) {
+        closeModal();
+        state.data = null;
+        return loadPage();
+      }
+      if (state.modal?.type === 'lite' && !state.modal.saving) {
+        const old = state.modal.lead;
+        const fresh = data.items.find(l => l.id === old.id);
+        if (!hasLiteConsent(fresh) || fresh.updated_at !== old.updated_at ||
+            fresh.whatsapp !== old.whatsapp || fresh.email !== old.email ||
+            fresh.assigned_telesales_id !== old.assigned_telesales_id) {
+          closeModal();
+          toast('Data prospek sudah berubah. Periksa izin terbaru di daftar.');
+        }
+      }
+      if (state.offset && !data.items.length && state.offset >= data.total) {
+        state.offset = Math.max(0, Math.floor((data.total-1)/25)*25);
+        state.data = null;
+        return loadPage();
+      }
+    } else if (page === 'telesales') data = await api.leads({p_search:state.search,p_stage:state.leadFilters.stage,p_list:state.leadFilters.list,p_outcome:state.leadFilters.outcome,p_owner_id:state.leadFilters.owner||null,p_limit:25,p_offset:state.offset});else if (page === 'referrals') data = await api.telesales({p_search: state.search, p_status: state.status, p_limit: 25, p_offset: state.offset});else if (page === 'demos') data = await api.demos({p_limit: 25, p_offset: state.offset});else if (page === 'team') data = await api.members();else if (page === 'audit') data = await api.audit({
       p_limit: 25,
       p_offset: state.offset
     });else if (page === 'overview' && can('read_customers')) {
@@ -300,15 +368,28 @@ async function loadPage() {
       p_offset: state.offset
     });
     if (epoch !== state.epoch || id !== state.loadId) return;
+    if (autoLite) state.error = '';
     state.data = data;
   } catch (error) {
     if (epoch !== state.epoch || id !== state.loadId) return;
     if (denyAccess(error)) return;
+    if (page === 'lite') {
+      if (state.modal?.type === 'lite') closeModal();
+      state.data = null;
+      state.error = 'Daftar izin belum dapat diperiksa. Perbarui sebelum menghubungi prospek.';
+      return;
+    }
     state.error = page === 'telesales' ? leadError(error) : page === 'demos' ? demoError(error) : page === 'referrals' ? referralError(error) : humanError(error);
   } finally {
     if (epoch === state.epoch && id === state.loadId) {
       state.loading = false;
-      render();
+      litePoll = undefined;
+      if (previous && state.data) refreshLiteResults(previous);
+      else render();
+      if (page === 'lite') {
+        if (!previous && state.data) void refreshLitePending();
+        queueLiteRefresh();
+      }
     }
   }
 }
@@ -316,6 +397,7 @@ function pageContent() {
   if (!state.data) return state.error ? empty('Data belum dapat dimuat', 'Gunakan tombol coba lagi untuk menghubungkan ulang.', 'refresh') : loading();
   if (state.page === 'overview') return overview();
   if (state.page === 'telesales') return prospects();
+  if (state.page === 'lite') return liteProspects();
   if (state.page === 'referrals') return referrals();
   if (state.page === 'team') return team();
   if (state.page === 'audit') return audit();
@@ -324,6 +406,318 @@ function pageContent() {
   return directory();
 }
 function leadManager(permissions=state.data?.permissions){return Boolean(permissions?.manage_assignments);}
+
+function canConfirmLite() {
+  return state.page === 'lite' && can('read_leads') && leadManager() &&
+    state.session?.member?.active === true && ['owner','admin'].includes(state.session.member.role);
+}
+
+// Pending email confirmation is separate from the active directory. Fetch it on
+// entry, explicit refresh and confirmation, never on the five-second poll.
+let liteCountRequest = 0;
+async function refreshLitePending() {
+  if (!canConfirmLite() || state.loading || !api.litePending) return;
+  const epoch = state.epoch, request = ++liteCountRequest;
+  let count = null;
+  try {
+    const reply = await api.litePending();
+    if (Number.isSafeInteger(reply?.count) && reply.count >= 0) count = reply.count;
+  } catch {
+    // Older installations may not expose this RPC. Keep the directory usable.
+  }
+  if (request !== liteCountRequest || epoch !== state.epoch || !canConfirmLite()) return;
+  state.litePending = count;
+  const label = app.querySelector('#lite-pending');
+  if (label) label.textContent = usageCount(count);
+}
+
+function liteConfirmation() {
+  if (!canConfirmLite()) return '';
+  return `<section class="panel lite-confirmation" aria-labelledby="lite-confirm-title">
+    <header class="row between wrap">
+      <h2 id="lite-confirm-title">Konfirmasi izin email</h2>
+      <button type="button" class="link-button" data-action="lite-pending" title="Perbarui jumlah permintaan">
+        <strong id="lite-pending">${esc(usageCount(state.litePending))}</strong> email menunggu konfirmasi ${icon('refresh')}
+      </button>
+    </header>
+    <p>Salin kode dan alamat pengirim dari email yang dikirim pengguna. Kode berlaku 48 jam.</p>
+    <form id="lite-confirm" autocomplete="off" novalidate>
+      <fieldset aria-labelledby="lite-confirm-title">
+        <label class="field">Kode 16 karakter<input name="code" autocomplete="off" spellcheck="false" autocapitalize="none"
+          placeholder="Angka 0–9 dan huruf A–F" pattern="[A-Fa-f0-9]{16}" required></label>
+        <label class="field">Alamat email pengirim<input type="email" name="sender" autocomplete="off" spellcheck="false" autocapitalize="none"
+          placeholder="nama@contoh.com" required></label>
+        <button type="submit" class="button primary">Konfirmasi izin</button>
+      </fieldset>
+      <p id="lite-confirm-result" role="status" aria-live="polite"></p>
+    </form>
+  </section>`;
+}
+
+function liteProofArgs({code,sender}) {
+  if (typeof code !== 'string' || typeof sender !== 'string') return null;
+  const proof = code.trim().toLowerCase();
+  if (!/^[a-f0-9]{16}$/.test(proof)) return null;
+  const from = sender.trim().toLowerCase();
+  if (from.length > 150 || !/^[a-z0-9._+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(from)) return null;
+  return {p_channel:'email',p_code:proof,p_sender:from};
+}
+
+async function confirmLite(form) {
+  if (!canConfirmLite() || state.loading || state.modal || form !== app.querySelector('#lite-confirm')) return;
+  const fields = form.querySelector('fieldset');
+  if (fields.disabled) return;
+  const epoch = state.epoch, status = form.querySelector('#lite-confirm-result');
+  const args = liteProofArgs(Object.fromEntries(new FormData(form)));
+  // Keep raw values out of CRM state, logs, URLs and status messages.
+  form.reset();
+  if (!args) {
+    status.textContent = 'Periksa kode 16 karakter dan alamat pengirim pada email masuk.';
+    return;
+  }
+  fields.disabled = true;
+  status.textContent = 'Memeriksa izin…';
+  let confirmed = false;
+  try {
+    confirmed = (await api.liteConfirm(args))?.ok === true;
+  } catch {
+    // An unknown code, a mismatch and a failed request have the same response.
+  } finally {
+    fields.disabled = false;
+  }
+  if (epoch !== state.epoch || !canConfirmLite() || form !== app.querySelector('#lite-confirm')) return;
+  status.textContent = confirmed ? 'Izin kontak berhasil dikonfirmasi.' :
+    'Konfirmasi belum berhasil. Periksa pesan masuk dan coba lagi.';
+  if (confirmed) {
+    void refreshLitePending();
+    queueLiteRefresh(true);
+  }
+}
+
+function filterLite({search='', stage='all', channel='all', owner=''}) {
+  if (!can('read_leads') || state.page !== 'lite') return;
+  state.search = search.trim();
+  state.liteFilters = {stage, channel, owner};
+  state.offset = 0;
+  return loadPage();
+}
+
+function liteAgents(agents, selected) {
+  return agents.map(a => `<option value="${esc(a.id)}" ${selected===a.id?'selected':''}>${esc(a.name)}</option>`).join('');
+}
+
+function liteChannels(lead, contact = false) {
+  return Object.entries(LITE_CHANNELS).filter(([channel]) => lead[channel] === true).map(([channel, label]) => {
+    const text = icon(channel === 'email' ? 'mail' : 'chat') + label;
+    return contact
+      ? `<button class="button" type="button" data-action="lite-contact" data-channel="${channel}">${text} ${icon('arrow')}</button>`
+      : `<span class="lite-channel ${channel}">${text}${channel==='whatsapp'?' · diisi sendiri':''}</span>`;
+  }).join('');
+}
+
+function liteResults() {
+  const {server_now, items=[]} = state.data;
+  const f = state.liteFilters;
+  const hasFilters = state.search || f.owner || f.stage !== 'all' || f.channel !== 'all';
+  const rows = items.filter(hasLiteConsent).map(l => {
+    const due = l.next_followup_at && Date.parse(l.next_followup_at) <= Date.parse(server_now);
+    return `<li class="lite-row">
+      <div class="lite-business"><span class="initials" aria-hidden="true">${esc(initials(l.store_name))}</span>
+        <div><strong>${esc(l.store_name)}</strong><small>${esc(l.owner_name)}</small></div>
+      </div>
+      <div class="lite-permission"><div class="lite-channels">${liteChannels(l)}</div><small>Izin ${esc(date(l.consented_at))}</small></div>
+      <div class="lite-status">${leadBadge(l.stage,LITE_STAGES)}</div>
+      <div class="lite-assigned"><small>Petugas</small>${esc(l.assigned_name || 'Belum ditugaskan')}</div>
+      <div class="lite-date ${due?'due':''}">${l.next_followup_at?
+        `<strong>${esc(date(l.next_followup_at,true))}</strong><small>${due?'Jatuh tempo':'Terjadwal'}</small>`:
+        '<span class="muted">Belum dijadwalkan</span>'}</div>
+      <button class="button tiny" data-action="lite-view" data-id="${esc(l.id)}" aria-label="Buka ${esc(l.store_name)}">Buka ${icon('arrow')}</button>
+    </li>`;
+  }).join('');
+  return `${rows?`<div class="lite-labels lite-row" aria-hidden="true"><span>Usaha & pemilik</span><span>Izin kontak</span>
+        <span>Tahap</span><span>Petugas</span><span>Jadwal berikutnya</span></div>
+        <ul class="lite-directory" aria-label="Prospek yang memberi izin">${rows}</ul>`:
+        empty(hasFilters?'Tidak ada prospek yang cocok':'Belum ada prospek Lite',hasFilters?'Coba ubah pencarian atau reset filter.':'Prospek muncul setelah izin WhatsApp diterima atau izin email dikonfirmasi.','mail')}
+      ${pagination()}`;
+}
+
+function refreshLiteResults(previous) {
+  // Leave the search form and the follow-up drawer in place, including
+  // unsubmitted changes and keyboard focus. server_now changes on every call.
+  const data = state.data;
+  const results = app.querySelector('#lite-results');
+  if (!results) return render();
+  if (JSON.stringify(previous.agents) !== JSON.stringify(data.agents)) {
+    const owner = app.querySelector('#lite-filter [name=owner]');
+    if (owner) owner.innerHTML = '<option value="">Semua petugas</option>' + liteAgents(data.agents,owner.value);
+  }
+  for (const metric of app.querySelectorAll('.lite-metric')) {
+    const stage = metric.dataset.stage;
+    const count = usageCount(data.stats?.[stage==='all'?'total':stage]);
+    const node = metric.querySelector('strong');
+    if (node.textContent !== count) node.textContent = count;
+  }
+  if (previous.total === data.total && previous.stats?.due === data.stats?.due &&
+      JSON.stringify(previous.items) === JSON.stringify(data.items)) return;
+  const prior = state.modal ? modalReturnFocus : document.activeElement;
+  const restore = results.contains(prior);
+  results.innerHTML = liteResults();
+  if (restore) {
+    const match = [...results.querySelectorAll('button')].find(b => b.dataset.action === prior.dataset.action && b.dataset.id === prior.dataset.id);
+    if (state.modal) modalReturnFocus = match;
+    else match?.focus({preventScroll:true});
+  }
+}
+
+function liteProspects() {
+  if (!can('read_leads')) return '';
+  const {stats={}, agents=[], permissions} = state.data;
+  const f = state.liteFilters;
+  const totals = [['all','Semua prospek','users'],['new','Baru','spark'],['interested','Tertarik','check'],
+    ['follow_up','Tindak lanjut','calendar'],['due','Jatuh tempo','clock']];
+  const hasFilters = state.search || f.owner || f.stage !== 'all' || f.channel !== 'all';
+  return `
+    <section class="lite-totals" aria-label="Ringkasan prospek">
+      ${totals.map(([stage,label,glyph]) => `<button class="lite-metric ${stage}" data-action="lite-filter" data-stage="${stage}"
+         aria-pressed="${f.stage === stage && !state.search && f.channel === 'all'}">
+         <span>${icon(glyph)}${label}</span><strong>${esc(usageCount(stats[stage==='all'?'total':stage]))}</strong></button>`).join('')}
+    </section>
+    ${liteConfirmation()}
+    <section class="panel lite-panel">
+      <form id="lite-filter" autocomplete="off">
+        <label class="search">${icon('search')}<input aria-label="Cari usaha atau pemilik" name="search" placeholder="Cari usaha atau pemilik" maxlength="100" value="${esc(state.search)}"></label>
+        <select name="stage" aria-label="Tahap prospek" class="filter">${leadOptions({...LITE_STAGES, due:'Jatuh tempo'},f.stage,{emptyLabel:'Semua tahap'})}</select>
+        <select name="channel" aria-label="Kanal pilihan" class="filter">${leadOptions(LITE_CHANNELS,f.channel,{emptyLabel:'Semua kanal'})}</select>
+        ${leadManager(permissions)?`<select name="owner" aria-label="Petugas" class="filter"><option value="">Semua petugas</option>${liteAgents(agents,f.owner)}</select>`:''}
+        <button class="button primary" type="submit">Terapkan</button>
+        ${hasFilters?'<button class="link-button" type="button" data-action="lite-filter" data-stage="all">Reset</button>':''}
+      </form>
+      <div id="lite-results">${liteResults()}</div>
+    </section>
+    <p class="lite-foot">${icon('shield')} Izin diperiksa kembali setiap kali Anda membuka WhatsApp atau email. Pengiriman pesan dilakukan manual.</p>`;
+}
+
+function openLite(id) {
+  if (!can('read_leads') || state.page !== 'lite' || state.loading || state.modal) return;
+  const lead = state.data?.items?.find(l => l.id === id);
+  if (!hasLiteConsent(lead)) return;
+  setModal({type:'lite', lead, epoch:state.epoch, busy:false, values:null, error:''});
+}
+
+function liteDetail(m) {
+  if (!can('read_leads') || !hasLiteConsent(m.lead)) return '';
+  const l = m.lead, agents = state.data?.agents || [];
+  const v = m.values || {...l, next_followup_at:liteLocalTime(l.next_followup_at)};
+  const stages = {...LITE_STAGES, converted:'Sudah upgrade', stopped:'Jangan hubungi lagi'};
+  const body = `<div class="lite-detail">
+    <section class="lite-consent">
+      <div class="row">${icon('shield')} <strong>Izin diberikan pada ${esc(date(l.consented_at,true))}</strong></div>
+      <p>Hubungi ${esc(l.owner_name)} lewat kanal yang dipilih. Periksa pesan sebelum mengirim.</p>
+      ${l.whatsapp===true?'<p><strong>Nomor WhatsApp diisi sendiri oleh pengguna.</strong> Kepemilikan nomor belum diperiksa. Pastikan penerima bersedia dihubungi sebelum menawarkan produk. Jika salah nomor, pilih “Jangan hubungi lagi”.</p>':''}
+      <div class="row wrap">${liteChannels(l,true)}</div>
+    </section>
+    <div class="lite-offer">${icon('spark')}<div><strong>Voucher 20% untuk upgrade pertama</strong>
+      <p>Pembelian Lite Plus belum tersedia. Pengguna yang memenuhi syarat bisa memakai voucher untuk bulan pertama saat pembelian dibuka.</p></div>
+    </div>
+    <form id="lite-edit" autocomplete="off" class="stack">
+      <div class="row wrap between"><h3>Tindak lanjut</h3><small class="muted">${l.last_contacted_at?'Kontak terakhir '+esc(date(l.last_contacted_at,true)):'Belum ada kontak tercatat'}</small></div>
+      <div class="form-row">
+        <label class="field">Tahap prospek<select name="stage">${leadOptions(stages,v.stage)}</select></label>
+        ${leadManager()?`<label class="field">Petugas<select name="assigned_telesales_id"><option value="">Belum ditugaskan</option>${liteAgents(agents,v.assigned_telesales_id)}</select></label>`:
+        `<div class="field">Petugas<strong>${esc(l.assigned_name)}</strong></div>`}
+      </div>
+      <label class="field">Jadwal berikutnya<input type="datetime-local" name="next_followup_at" value="${esc(v.next_followup_at)}">
+        <small>Jam mengikuti waktu perangkat ini.</small>
+      </label>
+      <label class="field">Catatan tim<textarea name="note" rows="3" maxlength="1000" placeholder="Catat kebutuhan usaha dan langkah berikutnya.">${esc(v.note)}</textarea>
+        <small>Jangan tulis nomor HP, alamat email, atau data transaksi di sini.</small>
+      </label>
+      <p class="helper">Pilih <b>Jangan hubungi lagi</b> jika pengguna menarik izin. Prospek akan keluar dari antrean setelah Anda menyimpan.</p>
+    </form>
+    <div class="error" role="alert">${esc(m.error)}</div>
+  </div>`;
+  const footer = `<button class="button" data-action="close-modal" ${m.busy?'disabled':''}>Tutup</button>
+    <button class="button primary" type="submit" form="lite-edit" ${m.busy?'disabled':''}>${m.saving?'Menyimpan…':'Simpan perubahan'}</button>`;
+  return modalFrame(l.store_name, 'Prospek Lite · ' + l.owner_name, body, footer, true);
+}
+
+function currentLite(m) {
+  return state.page === 'lite' && can('read_leads') && m?.type === 'lite' &&
+    state.modal === m && state.epoch === m.epoch;
+}
+
+function staleLite(error) {
+  if (denyAccess(error)) return;
+  closeModal();
+  state.data = null;
+  toast('Izin atau data belum dapat dipastikan. Periksa daftar terbaru sebelum melanjutkan.');
+  return loadPage();
+}
+
+async function contactLite(button) {
+  const m = state.modal;
+  if (!currentLite(m) || m.busy || state.loading) return;
+  const pendingStage = modalRoot.querySelector('#lite-edit [name=stage]')?.value;
+  if (['converted','stopped'].includes(pendingStage)) return toast('Simpan perubahan untuk menghentikan penawaran.');
+  const channel = button.dataset.channel;
+  let args;
+  try { args = liteContactArgs(m.lead,channel); } catch { return; }
+  // Keep the draft in place and do not store the address in the DOM, state,
+  // browser storage or a prefilled message. Resolve it once per user action.
+  let tab;
+  if (channel === 'whatsapp') {
+    tab = window.open('about:blank','_blank');
+    if (!tab) return toast('Izinkan tab baru di browser untuk membuka WhatsApp.');
+    tab.opener = null;
+  }
+  m.busy = true;
+  button.disabled = true;
+  try {
+    const {contact} = await api.liteContact(args);
+    if (!currentLite(m)) { tab?.close(); return; }
+    const target = liteContactTarget(channel,contact);
+    if (tab) tab.location.replace(target);
+    else window.location.assign(target);
+  } catch(error) {
+    tab?.close();
+    if (currentLite(m)) return staleLite(error);
+  } finally {
+    m.busy = false;
+    button.disabled = false;
+  }
+}
+
+async function saveLite(form) {
+  const m = state.modal;
+  if (!currentLite(m) || m.busy || state.loading) return;
+  m.values = Object.fromEntries(new FormData(form));
+  let args;
+  try { args = liteUpdateArgs(m.lead, m.values, state.data.agents||[], leadManager()); }
+  catch(error) {
+    m.error = error.message;
+    renderModal();
+    modalRoot.querySelector('[role=alert]')?.scrollIntoView({block:'nearest'});
+    return;
+  }
+  const finish = args.p_changes.stage;
+  if (['stopped','converted'].includes(finish) && !window.confirm(
+    finish==='stopped'?'Hentikan penawaran? Kontak dan catatan akan dihapus dari antrean Lite.':'Tandai sudah upgrade? Kontak dan catatan akan dihapus dari antrean Lite. Status langganan tidak berubah.'
+  )) return;
+  m.busy = m.saving = true;
+  m.error = '';
+  renderModal();
+  try {
+    const result = await api.liteUpdate(args);
+    if (!currentLite(m)) return;
+    if (result?.ok !== true) throw Error('update_unconfirmed');
+    closeModal();
+    toast(finish==='stopped'?'Penawaran dihentikan.':'Perubahan prospek tersimpan.');
+    return loadPage();
+  } catch(error) {
+    if (currentLite(m)) return staleLite(error);
+  }
+}
+
 function prospects(){
   if(!can('read_leads'))return '';
   const d=state.data, f=state.leadFilters, stats=d.stats||{},agents=d.agents||[];
@@ -686,6 +1080,9 @@ function audit() {
     'demo.created': 'Akun demo dibuat',
     'demo.ready': 'Akun demo siap',
     'demo.requested': 'Akun demo diminta',
+    'lite.contact_viewed': 'Kanal prospek Lite dibuka',
+    'lite.confirmed': 'Izin email Lite dikonfirmasi',
+    'lite.updated': 'Tindak lanjut Lite diperbarui',
     'telesales.created': 'Telesales ditambahkan',
     'telesales.updated': 'Telesales diperbarui',
     'telesales.resigned': 'Telesales dinonaktifkan',
@@ -722,6 +1119,7 @@ function renderModal() {
     return;
   }
   document.body.classList.add('has-modal');
+  if (m.type === 'lite') modalRoot.innerHTML = liteDetail(m);
   if (m.type === 'lead-detail') modalRoot.innerHTML = leadDetailModal(m);
   if (m.type === 'lead-edit') modalRoot.innerHTML = leadEditModal(m);
   if (m.type === 'detail') modalRoot.innerHTML = detailModal(m);
@@ -1088,6 +1486,8 @@ function navigate(page, usage = 'all') {
   state.status = 'all';
   state.usage = USAGE_STAGES[usage] ? usage : 'all';
   state.leadFilters={stage:'all',list:'all',outcome:'all',owner:''};
+  state.liteFilters={stage:'all',channel:'all',owner:''};
+  state.litePending=null;
   state.sort = 'recent';
   state.offset = 0;
   state.error = '';
@@ -1143,6 +1543,12 @@ async function action(button) {
     return;
   }
   if (a === 'nav') return navigate(button.dataset.page);
+  if (a?.startsWith('lite-') && can('read_leads') && state.page === 'lite') {
+    if (a === 'lite-pending') return refreshLitePending();
+    if (a === 'lite-view') return openLite(button.dataset.id);
+    if (a === 'lite-contact') return contactLite(button);
+    if (a === 'lite-filter') return filterLite({stage:button.dataset.stage,owner:button.classList?.contains('lite-metric') ? state.liteFilters.owner : ''});
+  }
   if (a === 'usage-filter' && can('read_customers')) return navigate('users', button.dataset.usage);
   if (a === 'menu') {
     state.menu = true;
@@ -1249,6 +1655,9 @@ document.addEventListener('submit', event => {
   if (form.id === 'signup-form') return void handleAuth(form, 'signup');
   if (form.id === 'verify-form') return void handleAuth(form, 'verify');
   if (form.id === 'demo-form') return void createDemo(form);
+  if (form.id === 'lite-filter') return void filterLite(Object.fromEntries(new FormData(form)));
+  if (form.id === 'lite-confirm') return void confirmLite(form);
+  if (form.id === 'lite-edit') return void saveLite(form);
   if(form.id==='lead-edit-form')return void saveLead(form);
   if(form.id==='lead-call-form')return void saveCall(form);
   if(form.id==='lead-search-form') {const v=Object.fromEntries(new FormData(form));state.search=String(v.search||'').trim();state.leadFilters={stage:v.stage||'all',list:v.list||'all',outcome:v.outcome||'all',owner:v.owner||''};state.offset=0;return void loadPage();}

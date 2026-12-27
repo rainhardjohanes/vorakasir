@@ -4,7 +4,7 @@ import { UNPAID_ORDER_FIELDS } from '/dashboard-unpaid-orders-data.js';
 import { orderReference, normalizeUnpaidOrder } from '/dashboard-unpaid-orders-model.js';
 import { normalizeReceiptDetails } from '/dashboard-receipt-details.js';
 import { isImportedHistory, receiptIdentity } from '/dashboard-lib-importedHistory.js';
-import { refundAmount } from '/dashboard-lib-refundReports.js';
+import { verifiedSaleRefund } from '/dashboard-sales-refund-amount.js';
 import { escape as h } from '/dashboard-icons.js';
 
 const orderNumberPath = 'cart_data->0->_voraOrder->>order_number';
@@ -57,12 +57,29 @@ export async function loadOrderPaymentTrace(client, user, outlet, source, signal
       inconsistent = true;
       continue;
     }
+    const other = receipts.get(sale.id);
+    if (other && ['updated_at', 'status', 'total', 'payment_surcharge', 'refunded_amount', 'refund_revision', 'refund_requires_review']
+      .some(key => other[key] !== sale[key])) {
+      throw new Error('Pembayaran berubah saat riwayat dimuat. Silakan coba lagi.');
+    }
     receipts.set(sale.id, sale);
   }
   const expectedIds = new Set(open?.referencedReceiptIds || []);
   for (const sale of receipts.values())
     for (const prior of normalizeReceiptDetails(sale).payment?.previousSaleIds || []) expectedIds.add(prior);
   if ([...expectedIds].some(id => !receipts.has(id))) inconsistent = true;
+  const legacyIds = [...receipts.values()].filter(sale => sale.status === 'PARTIAL_REFUND' &&
+    !sale.refund_requires_review && !(Number(sale.refund_revision) > 0)).map(sale => sale.id);
+  const refundLogs = new Map();
+  for (let i = 0; i < legacyIds.length; i += 100) {
+    const ids = legacyIds.slice(i, i + 100);
+    const logs = await collect(() => scoped('void_logs', 'id,outlet_id,sale_id,total_amount').in('sale_id', ids),
+      row => own(row) && ids.includes(row.sale_id), signal);
+    for (const log of logs) {
+      if (!refundLogs.has(log.sale_id)) refundLogs.set(log.sale_id, []);
+      refundLogs.get(log.sale_id).push(log);
+    }
+  }
   // These are original payment amounts. A later refund does not reopen a paid
   // order. Unpaid principal always comes from the server order's current row.
   const rows = [...receipts.values()].sort((a,b) => String(a.date).localeCompare(String(b.date)) ||
@@ -73,7 +90,7 @@ export async function loadOrderPaymentTrace(client, user, outlet, source, signal
     const verifiedPrincipal = payment && payment.principal !== principal ? null : principal;
     return { id:sale.id, reference:receiptIdentity(sale), date:sale.date, time:sale.time, cashier:sale.cashier,
       method:sale.method, mode:payment?.mode || null, total, principal:verifiedPrincipal,
-      refund:refundAmount(sale, []), refundReview:sale.refund_requires_review === true };
+      refund:verifiedSaleRefund(sale, refundLogs.get(sale.id)), refundReview:sale.refund_requires_review === true };
   });
   if (open?.paidPrincipal != null && (rows.some(row => row.principal === null) ||
       rows.reduce((sum, row) => sum + row.principal, 0) !== open.paidPrincipal)) inconsistent = true;

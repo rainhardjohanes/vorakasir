@@ -69,3 +69,64 @@ export function leadContactHint(lead){
   return reasons[lead.contact_block_reason]|| (lead.can_contact?'Siap dihubungi':'Belum dapat dihubungi. Perbarui data untuk memeriksa penanganannya.');
 }
 export function leadHistory(calls=[]){return calls.length?`<ol class="lead-timeline">${calls.map(c=>`<li><div>${leadBadge(c.outcome,CALL_OUTCOMES)}</div><p>${esc(c.note||'Tanpa catatan tambahan.')}</p>${c.followup_at?`<p class="lead-followup-date">Jadwal: ${esc(date(c.followup_at,true))}</p>`:''}<small>${esc(date(c.created_at,true))} · ${esc(c.actor_name||c.actor_email||'Tim VORA')}</small></li>`).join('')}</ol>`:'<div class="lead-history-empty">Belum ada panggilan tercatat untuk nomor ini.</div>';}
+
+// Lite contacts are kept separate from the general call directory. List rows
+// contain channel flags only. A contact target is requested on demand.
+export const LITE_STAGES = {
+  new:'Baru', contacted:'Dihubungi', interested:'Tertarik', follow_up:'Tindak lanjut'
+};
+export const LITE_CHANNELS = {whatsapp:'WhatsApp', email:'Email'};
+export function hasLiteConsent(lead) {
+  return !!lead?.id && Object.hasOwn(LITE_STAGES, lead.stage) &&
+    (lead.whatsapp === true || lead.email === true) && lead.policy === 'lite-offers-v1' &&
+    Number.isFinite(Date.parse(lead.consented_at)) && Number.isFinite(Date.parse(lead.updated_at));
+}
+export function liteContactArgs(lead, channel) {
+  if (!hasLiteConsent(lead) || !Object.hasOwn(LITE_CHANNELS, channel) || lead[channel] !== true) {
+    throw Error('Izin kontak tidak tersedia. Perbarui daftar prospek.');
+  }
+  return {p_id:lead.id, p_channel:channel, p_expected_updated_at:lead.updated_at};
+}
+
+export function liteContactTarget(channel, contact) {
+  if (typeof contact === 'string') {
+    if (channel === 'whatsapp' && /^628[0-9]{7,11}$/.test(contact)) return 'https://wa.me/' + contact;
+    // A single recipient only. Never accept headers or a message from an RPC.
+    if (channel === 'email' && /^[a-z0-9._+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/i.test(contact)) {
+      return 'mailto:' + contact;
+    }
+  }
+  throw Error('Tujuan kontak tidak valid.');
+}
+
+export function liteLocalTime(iso) {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return '';
+  const d = new Date(iso);
+  return new Date(+d - d.getTimezoneOffset() * 60000).toISOString().slice(0,16);
+}
+
+export function liteUpdateArgs(lead, values, agents, manager, now = Date.now()) {
+  if (!hasLiteConsent(lead)) throw Error('Izin sudah berubah. Perbarui daftar prospek.');
+  const changes = {};
+  const {stage, note = '', next_followup_at: next = ''} = values;
+  const terminal = ['converted','stopped'].includes(stage);
+  if (!terminal && !Object.hasOwn(LITE_STAGES, stage)) throw Error('Pilih tahap prospek.');
+  if (stage !== lead.stage) changes.stage = stage;
+  if (typeof note !== 'string' || note.length > 1000) throw Error('Batas catatan 1.000 karakter.');
+  if (note.trim() !== (lead.note || '')) changes.note = note.trim();
+  if (manager && !terminal && values.assigned_telesales_id !== (lead.assigned_telesales_id || '')) {
+    if (values.assigned_telesales_id !== '' && !agents.some(a => a.id === values.assigned_telesales_id)) {
+      throw Error('Pilih anggota tim yang aktif.');
+    }
+    changes.assigned_telesales_id = values.assigned_telesales_id || null;
+  }
+  if (!terminal && stage === 'follow_up' && !next) throw Error('Tentukan waktu tindak lanjut.');
+  if (!terminal && next !== liteLocalTime(lead.next_followup_at)) {
+    if (next && (!(Date.parse(next) > now) || liteLocalTime(next) !== next)) {
+      throw Error('Pilih jadwal mendatang sesuai waktu perangkat ini.');
+    }
+    changes.next_followup_at = next ? new Date(next).toISOString() : null;
+  }
+  if (!Object.keys(changes).length) throw Error('Belum ada perubahan untuk disimpan.');
+  return {p_id:lead.id, p_expected_updated_at:lead.updated_at, p_changes:changes};
+}

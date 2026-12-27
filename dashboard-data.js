@@ -1,6 +1,7 @@
 import { summarizeProducts } from '/dashboard-product-sales-report.js';
 import { applyHistoricalReportCompatibility } from '/dashboard-historical-reports.js';
-import { calculateProfitLoss } from '/dashboard-lib-profitLoss.js';
+import { inventoryTimezone } from '/dashboard-lib-inventoryBusinessTime.js';
+import { calculateProfitLoss, fetchInventoryFinance } from '/dashboard-lib-profitLoss.js';
 import { summarizeExpenses } from '/dashboard-lib-businessExpenses.js';
 import { verifiedSaleRefund } from '/dashboard-sales-refund-amount.js';
 import { resolveCashOutTimezone, summarizeManualCashOut } from '/dashboard-manual-cash-out.js';
@@ -68,7 +69,7 @@ export async function loadOutlets(client, userId, signal) {
   }
   return outlets.map(outlet => ({ ...outlet, businessName: names.get(outlet.id) }));
 }
-export async function loadReport(client, userId, outlet, range, signal) {
+export async function loadReport(client, userId, outlet, range, signal, {inventoryFinance:includeFinance=true}={}) {
   validateRange(range);
   if (!userId || outlet?.merchant_id !== userId || outlet?.is_deleted !== false || !outlet?.id) throw new Error('Outlet tidak tersedia untuk akun ini.');
   const valid = row => row.outlet_id === outlet.id;
@@ -82,7 +83,8 @@ export async function loadReport(client, userId, outlet, range, signal) {
     (async()=>{
       const profiles=await collect(()=>client.from('settings').select('id,outlet_id,timezone:profile_data->timezone').eq('outlet_id',outlet.id),valid,signal,1);
       const timeZone=resolveCashOutTimezone(profiles[0]?.timezone);
-      return {timeZone};
+      const inventoryFinance=includeFinance?await fetchInventoryFinance(client,outlet.id,{...range,timezone:inventoryTimezone({timezone:profiles[0]?.timezone})},()=>signal?.aborted===true,signal):null;
+      return {inventoryFinance,timeZone};
     })(),
   ]);
   const refundIds = sales.filter(s => ['PARTIAL_REFUND', 'REFUNDED'].includes(s.status) || Number(s.refunded_amount) > 0).map(s => s.id);
@@ -93,13 +95,14 @@ export async function loadReport(client, userId, outlet, range, signal) {
     logs.forEach(log => logMap.set(log.id, log));
     if (logMap.size > MAX_ROWS) throw new Error('Riwayat refund terlalu besar. Persempit periode laporan.');
   }
-  return summarizeReport(sales, [...logMap.values()], [...legacy, ...ledger], outlet.id, range, null, context.timeZone);
+  return summarizeReport(sales, [...logMap.values()], [...legacy, ...ledger], outlet.id, range, context.inventoryFinance, context.timeZone);
 }
 
-export function summarizeReport(sales, logs, expenses, outletId, range, _reserved = null, timeZone = 'Asia/Makassar') {
+export function summarizeReport(sales, logs, expenses, outletId, range, inventoryFinance = null, timeZone = 'Asia/Makassar') {
   // Even in-memory fixtures/imports must not merge data belonging to another outlet.
   if (sales.some(s => s.outlet_id !== outletId) || logs.some(s => s.outlet_id !== outletId) || expenses.some(s => s.outlet_id !== outletId)) throw new Error('Data lintas outlet ditolak.');
-  const finance = calculateProfitLoss(sales, logs);
+  if(inventoryFinance&&inventoryFinance.outlet_id!==outletId)throw new Error('Penilaian persediaan lintas outlet ditolak.');
+  const finance = calculateProfitLoss(sales, logs, inventoryFinance);
   const expense = summarizeExpenses(expenses, outletId, range);
   const manualCashOut = summarizeManualCashOut(expenses, outletId, range, timeZone);
   const days = new Map(), methods = new Map(), cashiers = new Map(), orderTypes = new Map();
@@ -121,7 +124,7 @@ export function summarizeReport(sales, logs, expenses, outletId, range, _reserve
   }
   const ranked = map => [...map.values()].sort((a, b) => (b.net ?? -1) - (a.net ?? -1) || a.name.localeCompare(b.name));
   return applyHistoricalReportCompatibility({ sales: [...sales].sort((a, b) => `${b.date} ${b.time} ${b.id}`.localeCompare(`${a.date} ${a.time} ${a.id}`)), logs,
-    finance, expense, manualCashOut, operatingProfit: finance.contribution === null ? null : finance.contribution - expense.total,
+    finance, expense, manualCashOut, inventoryFinance, operatingProfit: finance.contribution === null ? null : finance.contribution - expense.total - finance.inventoryWaste,
     days: [...days].map(([date, value]) => ({ date, ...value })), methods: ranked(methods), cashiers: ranked(cashiers), orderTypes: ranked(orderTypes),
     products: summarizeProducts(sales, logs),
     refunds: sales.filter(s => ['REFUNDED', 'PARTIAL_REFUND'].includes(s.status) || Number(s.refunded_amount) > 0),

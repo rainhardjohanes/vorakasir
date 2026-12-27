@@ -99,7 +99,7 @@ export function reportWorkbookModel({ view, report, salesFilters, outlet, range 
   if (view === 'sales-analysis') {
     const detail = salesAnalysisExport(report,outlet,range);
     if (detail.rows.length > REPORT_EXPORT_LIMIT) throw new TypeError('Laporan melebihi 50.000 baris. Pilih periode lebih pendek.');
-    return {view,title:titles[view],outletId:outlet.id,range:{...range},generatedAt:generated.toISOString(),
+    return {view,title:titles[view],scopeLabel:report.all?'Semua outlet saya':'Outlet terpilih',outletId:outlet.id,range:{...range},generatedAt:generated.toISOString(),
       generatedLabel,timeZone:zone,...detail,rows:detail.rows.map(row=>row.map(scalar))};
   }
   const rawRows = reportExportRows(view, report);

@@ -14,6 +14,7 @@ export function encodeExpense(category, date, description) {
   return `[VORA-BIAYA:v1:${date}:${category}] ${description.trim()}`;
 }
 export function readExpense(row) {
+  if(row.inventory_document_id)return null;
   if (row.funding_source) {
     const category = EXPENSE_CATEGORIES.find(c => c.id === row.category);
     const source = EXPENSE_SOURCES.find(s => s.id === row.funding_source);

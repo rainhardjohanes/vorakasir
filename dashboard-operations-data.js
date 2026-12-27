@@ -1,3 +1,5 @@
+import {peekInventoryJournal,beginInventoryJournal,finishInventoryJournal,rejectInventoryJournal} from '/dashboard-inventory-journal.js';
+import {inventorySignature} from '/dashboard-lib-inventoryV2.js';
 import { onlineOrderUnitPrice, sameOnlineOrderPrices, validateOnlineOrderPlatforms, validateOnlineOrderPrices } from '/dashboard-online-order-pricing.js';
 import { importValidationError } from '/dashboard-product-workbook.js';
 import { prepareBrowserOutletLogo } from '/dashboard-logo-image.js';
@@ -167,13 +169,32 @@ export async function saveOnlineProductPrices(client, user, outlet, product, rul
   return ownRow(saved, outlet);
 }
 
-export async function loadOperations(client,user,outlet,signal){
+export async function loadOperations(client,user,outlet,signal,{inventory}={}){
   await verifyOwner(client,user,outlet,signal);
   const [{products,onlineOrderCatalog},categories,staff,settings,extras,features]=await Promise.all([
     loadProductCatalog(client,user,outlet,signal), rows(client,'categories','name,outlet_id,sort_order,deleted_at',outlet,signal,'name'),
     rows(client,'staff',STAFF_FIELDS,outlet,signal),settingsRow(client,outlet,signal),rows(client,'extras_library','id,outlet_id,name,options',outlet,signal,'id',20000,false),loadOutletFeatures(client,outlet,signal),
   ]);
-  return {outletId:outlet.id,products,onlineOrderCatalog,categories,staff,settings:settings||{outlet_id:outlet.id},extras,features,featureOwnerId:scope(user,outlet),loadedAt:new Date().toISOString()};
+  const inventoryCapabilities=inventory?.supported&&inventory.outlet_id===outlet.id?{product_save:inventory.capability?.product_save===true,units:inventory.units,items:inventory.items}:null;
+  const unitData=inventoryCapabilities?await (await import('/dashboard-multi-unit-data.js')).loadMultiUnitOwnerData(client,user,outlet,products,signal,features):{};
+  return {...unitData,inventoryCapabilities,inventory_items:inventoryCapabilities?.items,inventory_units:inventoryCapabilities?.units,outletId:outlet.id,products,onlineOrderCatalog,categories,staff,settings:settings||{outlet_id:outlet.id},extras,features,featureOwnerId:scope(user,outlet),loadedAt:new Date().toISOString()};
+}
+export async function loadProductWriteCapabilities(client,outlet,signal){
+  const unavailable={product_save:false,units:[],items:[]};abort(signal);if(typeof client.rpc!=='function')return unavailable;
+  try{
+    const raw=await result(client.rpc('vora_inventory_setup',{p_outlet_id:outlet.id}),signal);
+    const flags=raw?.capability;
+    if(raw?.version!==2||raw.outlet_id!==outlet.id||flags?.inventory_v2!==true||!Array.isArray(raw.units)||!Array.isArray(raw.items)||
+      [...raw.units,...raw.items].some(row=>!row||row.outlet_id!==undefined&&row.outlet_id!==outlet.id))return {...unavailable,blocked:true};
+    if(flags.product_save===true)return {product_save:true,units:raw.units,items:raw.items};
+    // A Starter outlet without an inventory ledger retains ordinary whole-unit opening stock.
+    // Downgraded outlets with an existing ledger may edit metadata but cannot bypass it.
+    if(flags.product_save===false&&flags.inventory_activation_v1===false&&flags.full_inventory===false&&
+      !!outlet.merchant_id&&raw.actor_id===outlet.merchant_id&&raw.recipes_enabled===false&&typeof raw.enabled==='boolean')
+      return {...unavailable,items:raw.items,legacyStock:!raw.enabled,managedStock:raw.enabled};
+    return {...unavailable,blocked:true};
+  }
+  catch(error){abort(signal);if(error?.name==='AbortError')throw error;return ['PGRST202','42883'].includes(error?.code)?unavailable:{...unavailable,blocked:true};}
 }
 function text(value,label,max=200){const str=String(value??'').trim();if(!str||str.length>max||/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(str))throw new Error(`${label} wajib diisi (maksimal ${max} karakter).`);return str;}
 function number(value,label,max=1000000000000){if(value===''||value==null||!Number.isFinite(Number(value))||Number(value)<0||Number(value)>max)throw new Error(`${label} harus berupa angka 0–${max}.`);return Number(value);}
@@ -255,6 +276,7 @@ export async function saveExtraGroup(client, user, outlet, draft, existing, sign
 
 export function productPayload(draft,outletId,existing){
   const out={name:text(draft.name,'Nama produk'),sku:text(draft.sku,'SKU',100),category:text(draft.category,'Kategori'),unit:text(draft.unit||'Pcs','Satuan',40),price:number(draft.price,'Harga jual')};
+  if(existing&&out.unit!==String(existing.unit||'Pcs'))throw new Error('Satuan barang tersimpan tidak dapat diganti langsung. Atur konversi pembelian di Persediaan agar saldo dan riwayat lama tetap sesuai.');
   const negotiationChanged=!existing||['negotiation_enabled','max_negotiation_percent'].some(key=>Object.hasOwn(draft,key)&&(key==='negotiation_enabled'?draft[key]!==existing[key]:Number(draft[key])!==Number(existing[key]??0)));
   if(negotiationChanged){
     const enabled=draft.negotiation_enabled??existing?.negotiation_enabled??false;
@@ -271,7 +293,7 @@ export function productPayload(draft,outletId,existing){
     if(typeof draft.is_favorite!=='boolean')throw new Error('Pilihan produk favorit belum valid.');
     out.is_favorite=draft.is_favorite;
   }
-  if(!existing){out.id=text(draft.id,'ID produk');out.outlet_id=outletId;out.stock=draft.track_stock?number(draft.stock??0,'Stok awal',2147483647):0;if(!Number.isInteger(out.stock))throw new Error('Stok awal harus bilangan bulat.');out.extras=Array.isArray(draft.extras)?draft.extras:[];out.icon='📦';}
+  if(!existing){out.id=text(draft.id,'ID produk');out.outlet_id=outletId;out.stock=draft.track_stock?number(productDecimal(draft.stock??0,'Stok awal'),'Stok awal',2147483647):0;if(!Number.isInteger(out.stock))throw new Error('Stok awal harus bilangan bulat.');out.extras=Array.isArray(draft.extras)?draft.extras:[];out.icon='📦';}
   else if(Object.hasOwn(draft,'extras') && JSON.stringify(draft.extras)!==JSON.stringify(existing.extras||[]))out.extras=draft.extras;
   if(Object.hasOwn(draft,'online_order_prices')){
     const prices=validateOnlineOrderPrices(draft.online_order_prices);
@@ -280,45 +302,65 @@ export function productPayload(draft,outletId,existing){
   }
   return out;
 }
+function productDecimal(value,label){const raw=String(value).trim();if(!/^\d+(?:\.\d{1,6})?$/.test(raw)||Number(raw)<0||Number(raw)>1000000000000)throw new Error(`${label} harus angka tidak negatif, maksimal 6 desimal.`);const [whole,fraction='']=raw.split('.');return `${whole.replace(/^0+(?=\d)/,'')}.${fraction.padEnd(6,'0')}`;}
 function version(query,row){return row.updated_at?query.eq('updated_at',row.updated_at):query;}
 export async function saveProduct(client,user,outlet,draft,existing,signal){
-  await verifyOwner(client,user,outlet,signal);
+  const ownerId=scope(user,outlet);
   if(existing)ownRow(existing,outlet);
   const payload=productPayload(draft,outlet.id,existing);
-  const withPrices = Object.hasOwn(payload, 'online_order_prices');
-  const fields = withPrices ? ONLINE_ORDER_PRODUCT_FIELDS : PRODUCT_FIELDS;
-  const confirmed = row => !withPrices || !!row?.online_order_prices && sameOnlineOrderPrices(row.online_order_prices, payload.online_order_prices);
+  let durable;try{durable=peekInventoryJournal(ownerId,outlet.id);}catch(error){if(!String(error?.message).startsWith('Penyimpanan pemulihan tidak tersedia.'))throw error;}
+  if(durable?.state==='pending'&&durable.request.rpc!=='vora_inventory_product_save')throw new Error('Permintaan persediaan sebelumnya belum terkonfirmasi. Buka Persediaan dan periksa permintaan yang sama.');
+  const capabilities=durable?.state==='pending'?{product_save:true}:await loadProductWriteCapabilities(client,outlet,signal);
+  if(capabilities.blocked)throw new Error('Kemampuan penyimpanan produk belum dapat diverifikasi. Muat ulang atau periksa koneksi dan akses outlet. Belum ada perubahan produk yang dikirim.');
+  const configured=existing&&capabilities.items?.some(row=>(row.product_id||row.id)===existing.id);
+  if(configured&&capabilities.managedStock&&Object.hasOwn(payload,'buy_price'))throw new Error('Harga pokok barang terdaftar hanya dapat berubah melalui dokumen persediaan dengan paket Premium aktif.');
+  if(configured&&Object.hasOwn(payload,'track_stock'))throw new Error('Monitor barang yang sudah dikonfigurasi dikelola melalui Persediaan. Ubah mode pemakaian barang di sana agar resep dan pengurangan stok tetap sesuai.');
+  if(capabilities.legacyStock&&!existing&&(!Number.isSafeInteger(payload.stock)||payload.stock>2147483647))throw new Error('Stok awal harus bilangan bulat hingga 2147483647.');
+  if(capabilities.managedStock&&!existing&&payload.stock!==0)throw new Error('Persediaan outlet ini sudah aktif. Gunakan stok awal nol atau perbarui paket Premium untuk mencatat persediaan.');
+  if(!capabilities.product_save&&!capabilities.legacyStock&&!existing&&payload.track_stock&&payload.stock!==0)throw new Error('Server perlu diperbarui untuk menyimpan stok awal dan riwayatnya secara atomik. Belum ada produk yang dibuat. Anda dapat membuat produk dengan stok awal nol.');
+  const creationKey=`${ownerId}:${outlet.id}:${existing?.id||payload.id}`;
+  let atomicRequest;
+  const includesOnlinePrices=Object.hasOwn(payload,'online_order_prices');
+  const matchingOnlinePrices=row=>!includesOnlinePrices||row?.online_order_prices&&sameOnlineOrderPrices(row.online_order_prices,payload.online_order_prices);
+  const pickFields=includesOnlinePrices?ONLINE_ORDER_PRODUCT_FIELDS:PRODUCT_FIELDS;
+  if(capabilities.product_save){
+    if(existing&&!existing.updated_at)throw new Error('Versi produk belum tersedia. Muat ulang sebelum menyimpan.');
+    const p_product={...payload,id:existing?.id||payload.id,outlet_id:outlet.id};if(!existing&&payload.track_stock)p_product.stock=productDecimal(draft.stock??0,'Stok awal');
+    if(includesOnlinePrices)p_product.online_order_prices=Object.fromEntries(Object.entries(payload.online_order_prices).map(([id,rule])=>[
+      id,{...rule,amount:Number.isInteger(rule.amount)?rule.amount:String(rule.amount)},
+    ]));
+    const args={p_outlet_id:outlet.id,p_product,p_expected_updated_at:existing?.updated_at||null};
+    const previous=durable?.state==='pending'?{args:((({p_operation_id,...rest})=>rest)(durable.request.args)),operationId:durable.operation_id}:null;
+    if(previous&&inventorySignature(previous.args)!==inventorySignature(args))throw new Error('Penyimpanan produk sebelumnya belum terkonfirmasi. Periksa permintaan yang sama melalui Persediaan sebelum mengubah formulir.');
+    atomicRequest=previous||{args,operationId:crypto.randomUUID()};
 
-  const creationKey=`${scope(user,outlet)}:${outlet.id}:${payload.id}`;
+  }
+  await verifyOwner(client,user,outlet,signal);
   if(!existing&&pendingCreations.has(creationKey)&&pendingCreations.get(creationKey)!==JSON.stringify(payload))throw new Error('Penyimpanan produk sebelumnya belum terkonfirmasi. Kembalikan isi formulir, termasuk stok awal, ke nilai saat Simpan pertama lalu coba lagi. Muat ulang katalog untuk melihat data yang sudah tersimpan.');
   // Validate references under this outlet even when a legacy DB has a global category key.
   const category=await result(client.from('categories').select('name,outlet_id').eq('outlet_id',outlet.id).eq('name',payload.category).is('deleted_at',null).single(),signal);ownRow(category,outlet);
   const duplicates=await result(client.from('products').select('id,outlet_id,sku').eq('outlet_id',outlet.id).is('deleted_at',null).ilike('sku',payload.sku.replace(/[\\%_]/g,'\\$&')).limit(2),signal);
   if((duplicates||[]).some(row=>{ownRow(row,outlet);return row.id!==existing?.id&&row.id!==payload.id;}))throw new Error('SKU sudah dipakai produk lain di outlet ini.');
   if(payload.extras){if(!Array.isArray(payload.extras))throw new Error('Ekstra produk tidak valid.');for(const extra of payload.extras){const id=typeof extra==='string'?extra:extra?.id;if(!id)throw new Error('Ekstra produk tidak valid.');const ref=await result(client.from('extras_library').select('id,outlet_id').eq('outlet_id',outlet.id).eq('id',id).single(),signal);ownRow(ref,outlet);}}
-  if(existing){const saved=await result(version(client.from('products').update(payload).eq('id',existing.id).eq('outlet_id',outlet.id).is('deleted_at',null),existing).select(fields).maybeSingle(),signal);if(!saved)throw new Error('Produk telah berubah di perangkat lain. Tutup formulir dan muat ulang sebelum menyimpan.');if(!confirmed(saved))throw new Error('Harga ojek online belum terkonfirmasi. Muat ulang dashboard.');return ownRow(saved,outlet);}
+  if(capabilities.product_save){
+    // Complete read-only checks before journaling. Local validation failures must be editable.
+    await beginInventoryJournal(ownerId,outlet.id,{rpc:'vora_inventory_product_save',args:{...atomicRequest.args,p_operation_id:atomicRequest.operationId}});
+    const request=atomicRequest;
+    try{const response=await result(client.rpc('vora_inventory_product_save',{...request.args,p_operation_id:request.operationId}),signal);const saved=ownRow(response?.product,outlet);if(response?.version!==2||response.operation_id!==request.operationId||typeof response.replayed!=='boolean'||saved.id!==request.args.p_product.id||!Array.isArray(response.movements)||!Array.isArray(response.balances)||!matchingOnlinePrices(saved))throw new Error('Produk belum dapat dikonfirmasi. Periksa kembali dengan formulir yang sama.');finishInventoryJournal(ownerId,outlet.id,request.operationId);return saved;}
+    catch(error){if(['22023','PT409','23505','40001'].includes(error?.code)||error?.code==='42501'&&error.message==='Pengelolaan inventori dan resep memerlukan paket Premium aktif.'){rejectInventoryJournal(ownerId,outlet.id,request.operationId);}throw error;}
+  }
+  if(existing){const saved=await result(version(client.from('products').update(payload).eq('id',existing.id).eq('outlet_id',outlet.id).is('deleted_at',null),existing).select(pickFields).maybeSingle(),signal);if(!saved)throw new Error('Produk telah berubah di perangkat lain. Tutup formulir dan muat ulang sebelum menyimpan.');if(!matchingOnlinePrices(saved))throw new Error('Harga ojek online belum dapat dikonfirmasi. Muat ulang produk.');return ownRow(saved,outlet);}
   pendingCreations.set(creationKey,JSON.stringify(payload));
-  const response=await (signal?client.from('products').insert(payload).select(fields).single().abortSignal(signal):client.from('products').insert(payload).select(fields).single());abort(signal);
-  if(!response.error){const row=ownRow(response.data,outlet);if(!confirmed(row))throw new Error('Harga ojek online belum terkonfirmasi. Muat ulang dashboard.');await openingMovement(client,outlet,payload,signal);pendingCreations.delete(creationKey);return row;}
+  const response=await (signal?client.from('products').insert(payload).select(pickFields).single().abortSignal(signal):client.from('products').insert(payload).select(pickFields).single());abort(signal);
+  if(!response.error){const row=ownRow(response.data,outlet);if(!matchingOnlinePrices(row))throw new Error('Harga ojek online belum dapat dikonfirmasi. Muat ulang produk.');pendingCreations.delete(creationKey);return row;}
   if(response.error.code==='23505'){
-    const saved=await result(client.from('products').select(fields).eq('id',payload.id).eq('outlet_id',outlet.id).is('deleted_at',null).maybeSingle(),signal);
+    const saved=await result(client.from('products').select(pickFields).eq('id',payload.id).eq('outlet_id',outlet.id).is('deleted_at',null).maybeSingle(),signal);
     // A retry after a lost response returns the committed product, without rewriting live stock.
     const matches=saved&&['name','sku','category','unit','price','buy_price','track_stock','negotiation_enabled','max_negotiation_percent','is_favorite'].every(key=>!Object.hasOwn(payload,key)||String(saved[key]??'')===String(payload[key]??''))&&JSON.stringify(saved.extras||[])===JSON.stringify(payload.extras||[]);
-    if(matches&&confirmed(saved)){await openingMovement(client,outlet,payload,signal);pendingCreations.delete(creationKey);return ownRow(saved,outlet);}
+    if(matches&&matchingOnlinePrices(saved)){pendingCreations.delete(creationKey);return ownRow(saved,outlet);}
   }
   if(response.error.code && response.error.code!=='23505')pendingCreations.delete(creationKey);
   throw response.error;
-}
-async function openingMovement(client,outlet,payload,signal){
-  if(!payload.track_stock||!Number(payload.stock))return;
-  const movement={id:`STM-OPEN-${payload.id}`,outlet_id:outlet.id,product_id:payload.id,product_name:payload.name,movement_type:'IN',qty:payload.stock,description:'Input stok awal produk baru dari dashboard'};
-  const response=await (signal?client.from('stock_movements').insert(movement).select('id,outlet_id').single().abortSignal(signal):client.from('stock_movements').insert(movement).select('id,outlet_id').single());abort(signal);
-  if(!response.error){ownRow(response.data,outlet);return;}
-  if(response.error.code==='23505'){
-    const found=await result(client.from('stock_movements').select('id,outlet_id,product_id,movement_type,qty').eq('id',movement.id).eq('outlet_id',outlet.id).maybeSingle(),signal);
-    if(found&&found.product_id===payload.id&&found.movement_type==='IN'&&Number(found.qty)===Number(payload.stock)){ownRow(found,outlet);return;}
-  }
-  throw new Error('Produk sudah tersimpan, tetapi catatan stok awal belum tersimpan. Coba Simpan kembali pada formulir ini untuk menyelesaikan catatan tanpa menggandakan produk.');
 }
 export async function deleteProduct(client,user,outlet,product,signal){
   await verifyOwner(client,user,outlet,signal);ownRow(product,outlet);

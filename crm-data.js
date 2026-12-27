@@ -7,19 +7,20 @@ export function createApi(client) {
     for (const c of pending) c.abort();
     pending.clear();
   };
-  async function call(name, args = {}) {
-    const epoch = generation,
-      c = new AbortController();
+  async function call(name, args = {}, timeoutMs = 0, c = new AbortController()) {
+    const epoch = generation;
+    const timer = timeoutMs ? setTimeout(() => c.abort(),timeoutMs) : null;
     pending.add(c);
     try {
       const {
         data,
         error
       } = await client.rpc(name, args).abortSignal(c.signal);
-      if (epoch !== generation) throw new DOMException('Request cancelled', 'AbortError');
+      if (c.signal.aborted || epoch !== generation) throw new DOMException('Request cancelled', 'AbortError');
       if (error) throw error;
       return data;
     } finally {
+      if (timer) clearTimeout(timer);
       pending.delete(c);
     }
   }
@@ -56,6 +57,11 @@ export function createApi(client) {
     entitlement: id => call('vora_outlet_entitlements', {p_outlet_id:id}),
     setTier: args => call('vora_crm_set_outlet_tier', args),
     leads: (args = {}) => call('vora_crm_leads', args),
+    liteLeads: (args, controller) => call('vora_crm_lite_leads', args, 20000, controller),
+    litePending: () => call('vora_crm_lite_pending', {}, 10000),
+    liteConfirm: args => call('vora_crm_lite_confirm', args, 15000),
+    liteContact: args => call('vora_crm_lite_contact', args, 10000),
+    liteUpdate: args => call('vora_crm_lite_update', args, 20000),
     lead: id => call('vora_crm_lead', {p_id:id}),
     saveLead: args => call('vora_crm_save_lead', args),
     claimLead: args => call('vora_crm_claim_lead', args),

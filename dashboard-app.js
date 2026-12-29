@@ -29,7 +29,7 @@ import { renderAuth, bindAuth } from '/dashboard-auth.js';
 import { renderReport, bindReport, reportExportRows, readSalesFilters } from '/dashboard-reports.js';
 import { loadOperations, renderOperations, bindOperations } from '/dashboard-operations.js?v=20261214.extra1';
 import { formatRange, mountDateRange } from '/dashboard-date-range.js';
-import { renderSubscriptionCard } from '/dashboard-subscription.js';
+import { renderSubscriptionCard, billingReturnId } from '/dashboard-subscription.js?v=billing2';
 import { createReportWorkbook, REPORT_XLSX_MIME } from '/dashboard-report-workbook.js';
 import { createReportPrintMarkup } from '/dashboard-report-print.js';
 
@@ -46,8 +46,10 @@ let authStorage = createAuthStorage(storage), client = createClient(authStorage)
 const app = document.querySelector('#app'), modalRoot = document.querySelector('#modal-root');
 const identity = identityGuard(), outletsScope = requestScope(), pageScope = requestScope();
 const authRoutes = new Set(['login','signup','verify','business','forgot','reset']);
-const operationRoutes = new Set(['products','settings','promotions','customers','inventory']);
+let billingReturn = location.search ? billingReturnId(location.search) : null;
+const operationRoutes = new Set(['subscription','products','settings','promotions','customers','inventory']);
 const titles = {
+  subscription:['Langganan','Pilih paket dan lihat riwayat pembayaran untuk outlet ini.'],
   'attendance-report':['Absensi karyawan','Lihat catatan masuk dan pulang karyawan pada outlet terpilih.'],
   'sales-analysis':['Analisis penjualan','Bandingkan periode, outlet, waktu penjualan, dan jenis pesanan.'],
   overview:['Dashboard penjualan','Perkembangan bisnis dan transaksi outlet Anda.'],
@@ -138,9 +140,10 @@ function sidebar(current) {
   const reports=['reports','sales','sales-analysis','shift-report','profit','product-report','payments','tax-report','staff-performance','attendance-report','staff-report','refunds','expenses'];
   const tab=settingsTab(), commission=current==='commission-report'||(current==='settings'&&tab==='commissions');
   const link=(key,label,glyph,active=current===key,child=false)=>`<a class="nav-item ${child?'nav-child ':''}${active?'active':''}" href="#${key}" data-route="${key}" ${active?'aria-current="page"':''}>${glyph?icon(glyph):''}<span>${label}</span></a>`;
-  return `<button class="mobile-scrim" data-action="close-menu" aria-label="Tutup menu"></button><aside class="sidebar" aria-label="Navigasi dashboard">${picker()}<nav class="side-nav"><span class="nav-group-label">PENJUALAN</span>${link('overview','Ringkasan','grid')}${link('saved-orders','Pesanan tersimpan','clock')}<details class="nav-section" ${reports.includes(current)?'open':''}><summary class="nav-item ${reports.includes(current)?'section-active':''}">${icon('chart')}<span>Laporan usaha</span>${icon('down')}</summary><div class="nav-children">${reports.map(key=>link(key,key==='reports'?'Semua laporan':titles[key][0],null,current===key,true)).join('')}</div></details><span class="nav-group-label">KELOLA OUTLET</span>${link('products','Produk & kategori','box')}${link('inventory','Persediaan','layers')}${link('customers','Pelanggan','users')}${link('promotions','Diskon & promo','spark')}${link('settings?tab=users','Karyawan','users',current==='settings'&&tab==='users')}${state.commissionEnabled?`<details class="nav-section" ${commission?'open':''}><summary class="nav-item ${commission?'section-active':''}">${icon('wallet')}<span>Komisi staf</span>${icon('down')}</summary><div class="nav-children">${link('settings?tab=commissions','Grup komisi',null,current==='settings'&&tab==='commissions',true)}${link('commission-report','Laporan komisi',null,current==='commission-report',true)}</div></details>`:`<button type="button" class="nav-item" data-action="commission-upgrade" ${state.loading?'disabled':''}>${icon('wallet')}<span>Komisi staf</span><span class="nav-premium-label">Premium</span></button>`}${link('settings','Pengaturan','settings',current==='settings'&&!['users','commissions'].includes(tab))}</nav><div class="side-bottom"><a class="sidebar-help" href="https://wa.me/6285755180005" target="_blank" rel="noopener noreferrer">${icon('help')}<span><strong>Perlu bantuan?</strong><small>Hubungi tim VORA</small></span>${icon('arrow')}</a><span class="sidebar-footnote">VORA POS · Bisnis lebih terpantau</span></div></aside>`;
+  return `<button class="mobile-scrim" data-action="close-menu" aria-label="Tutup menu"></button><aside class="sidebar" aria-label="Navigasi dashboard">${picker()}<nav class="side-nav"><span class="nav-group-label">PENJUALAN</span>${link('overview','Ringkasan','grid')}${link('saved-orders','Pesanan tersimpan','clock')}<details class="nav-section" ${reports.includes(current)?'open':''}><summary class="nav-item ${reports.includes(current)?'section-active':''}">${icon('chart')}<span>Laporan usaha</span>${icon('down')}</summary><div class="nav-children">${reports.map(key=>link(key,key==='reports'?'Semua laporan':titles[key][0],null,current===key,true)).join('')}</div></details><span class="nav-group-label">KELOLA OUTLET</span>${link('products','Produk & kategori','box')}${link('inventory','Persediaan','layers')}${link('customers','Pelanggan','users')}${link('promotions','Diskon & promo','spark')}${link('settings?tab=users','Karyawan','users',current==='settings'&&tab==='users')}${state.commissionEnabled?`<details class="nav-section" ${commission?'open':''}><summary class="nav-item ${commission?'section-active':''}">${icon('wallet')}<span>Komisi staf</span>${icon('down')}</summary><div class="nav-children">${link('settings?tab=commissions','Grup komisi',null,current==='settings'&&tab==='commissions',true)}${link('commission-report','Laporan komisi',null,current==='commission-report',true)}</div></details>`:`<button type="button" class="nav-item" data-action="commission-upgrade" ${state.loading?'disabled':''}>${icon('wallet')}<span>Komisi staf</span><span class="nav-premium-label">Premium</span></button>`}${link('subscription','Langganan','receipt')}${link('settings','Pengaturan','settings',current==='settings'&&!['users','commissions'].includes(tab))}</nav><div class="side-bottom"><a class="sidebar-help" href="https://wa.me/6285755180005" target="_blank" rel="noopener noreferrer">${icon('help')}<span><strong>Perlu bantuan?</strong><small>Hubungi tim VORA</small></span>${icon('arrow')}</a><span class="sidebar-footnote">VORA POS · Bisnis lebih terpantau</span></div></aside>`;
 }
 function subscriptionPanel(current) {
+  if(current==='subscription')return '';
   const card=renderSubscriptionCard(outlet(),state.user?.id,{page:current,loading:!!subscriptionRefreshRequest});
   if(!card.includes('subscription-active'))return card;
   return `<details class="subscription-fold"><summary><span><i aria-hidden="true"></i>Langganan aktif</span><span>Lihat masa aktif & bantuan ${icon('down')}</span></summary>${card}</details>`;
@@ -148,7 +151,7 @@ function subscriptionPanel(current) {
 function shell(current,content) {
   const tab=settingsTab(), staff=current==='settings'&&tab==='users', commission=current==='commission-report'||(current==='settings'&&tab==='commissions');
   const [title,description]=staff?['Karyawan','Kelola staf dan hak akses outlet Anda.']:commission&&current==='settings'?['Grup komisi','Atur komisi dan karyawan penerima pada outlet terpilih.']:titles[current];
-  const module=current==='inventory'?'inventory':staff||commission||['staff-performance','attendance-report'].includes(current)?'staff':['settings','promotions'].includes(current)?'settings':'sales';
+  const module=current==='inventory'?'inventory':staff||commission||['staff-performance','attendance-report'].includes(current)?'staff':['settings','promotions','subscription'].includes(current)?'settings':'sales';
   const moduleName={inventory:'Persediaan',sales:'Penjualan',staff:'Karyawan',settings:'Pengaturan'}[module];
   const isReport=!operationRoutes.has(current)&&current!=='saved-orders';
   const moduleLink=(key,target,label)=>`<a href="#${target}" data-route="${target}" class="module-tab ${module===key?'active':''}" ${module===key?'aria-current="page"':''}>${label}</a>`;
@@ -168,7 +171,8 @@ async function adoptSession(session, preferredOutlet) {
     if(!scope.current()||!validIdentity())return;
     state.outlets=list;state.outletId=list.some(o=>o.id===preferredOutlet)?preferredOutlet:list.some(o=>o.id===state.outletId)?state.outletId:list[0]?.id||'';
     state.ready=true;state.loading=false;
-    if(list.length&&authRoutes.has(route()))location.hash='overview';
+    if(list.length&&billingReturn)window.history.replaceState(null,'',location.pathname+'#subscription');
+    else if(list.length&&authRoutes.has(route()))location.hash='overview';
     else if(!list.length&&route()!=='business')location.hash='business';
     await render();
   }catch(error){if(!scope.current()||!validIdentity())return;state.error=safeError(error);state.ready=true;state.loading=false;await render();}
@@ -176,6 +180,7 @@ async function adoptSession(session, preferredOutlet) {
 async function refreshSession(options={}) {
   const validIdentity=identity.capture();
   const {data,error}=await client.auth.getUser();
+  if(options.signal?.aborted)return;
   if(error||!data.user){if(validIdentity())await logout();return;}
   if(!validIdentity()||(options.userId&&options.userId!==data.user.id))return;
   if(data.user.id!==state.user?.id){await logout();return;}
@@ -219,6 +224,19 @@ async function render() {
   const scope=pageScope.begin(),validIdentity=identity.capture(),selected=outlet();state.loading=true;state.report=null;state.data=null;state.unpaid=null;state.commissionPilotEnabled=false;state.commissionEnabled=false;state.error='';
   app.innerHTML=shell(current,loading());syncMenuAccess();window.scrollTo(0,0);
   try{
+    // Billing remains available after expiry. Never require report or POS feature access to renew.
+    if(current==='subscription'){
+      const {resolveBillingReturn,mountBilling}=await import('/dashboard-subscription-billing.js?v=billing2');
+      if(sequence!==renderSequence||!scope.current()||!validIdentity())return;
+      const returned=billingReturn?await resolveBillingReturn(client,state.user.id,state.outlets,billingReturn,scope.signal):null;
+      if(sequence!==renderSequence||!scope.current()||!validIdentity())return;
+      billingReturn=null;
+      if(returned?.order)state.outletId=returned.order.outlet_id;
+      state.loading=false;
+      app.innerHTML=shell(current,loading('Memuat langganan…'));syncMenuAccess();
+      cleanupPage=mountBilling(document.querySelector('#page-content'),commonApi(sequence,scope.signal),returned);
+      return;
+    }
     const features=!operationRoutes.has(current)?await loadOutletFeatures(client,selected,scope.signal):null;
     if(current==='commission-report'&&features?.pilot_enabled!==true)throw new Error('Halaman belum tersedia untuk outlet ini.');
     const eventRegister = current === 'refunds' && new URLSearchParams(location.hash.split('?')[1]).get('tab') !== 'struk';
@@ -270,7 +288,7 @@ async function render() {
   }catch(error){if(sequence!==renderSequence||!scope.current()||!validIdentity())return;state.loading=false;state.error=safeError(error);app.innerHTML=shell(current,errorView(state.error));syncMenuAccess();}
 }
 async function logout({broadcast=true}={}) {
-  restoringSession=false;pendingAuthUserId=null;
+  restoringSession=false;pendingAuthUserId=null;billingReturn=null;
   if(logoutBusy)return;
   logoutBusy=true;logoutEventSeen=false;
   const closingClient=client, closingStorage=authStorage;

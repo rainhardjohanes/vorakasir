@@ -1,12 +1,12 @@
 // Generated with the public export. Cache writes occur only during installation,
 // after verifying exact release bytes. All session and business traffic stays online.
 const assets = {
-  "/kasir/+not-found.html": "72d7abd602087e617d9c417cd482a9b80cc6b344d382fa066815ed0724558e4b",
+  "/kasir/+not-found.html": "ebb32f38c914fb98486f7d0127b5096633411a543f3d6a1d0512cef6123f6edd",
   "/kasir/_expo/.routes.json": "18234e6b8c5aee837883245f400d379f3f9686f1396b7d90d7ebcdad76c51d47",
-  "/kasir/_expo/static/js/web/entry-4d2e35f2072d078b491380cd5d4b621c.js": "069d4d27c36c007d330c33a2bc3635e9c7f337284a208cf1771a0c61e728b5ff",
-  "/kasir/_expo/static/js/web/index-fba0df670a84d34599a32d1c811b6b1a.js": "22d119ad438f36176fb83cd4afe7719df00c5516d2755bcb08c4b530051ddc82",
+  "/kasir/_expo/static/js/web/entry-2d393cd61a7077ea1993e18001c98fc8.js": "f5cc5e627bfd2e170f5203728c2201db37ddf950c7e19b8a35e831f723742271",
+  "/kasir/_expo/static/js/web/index-a10eeb97797a3a5046ae695dd15e3654.js": "79470489b6065d84a01f9ce600ef9133e465ba1b0dd9a125d4bfca160b4b878d",
   "/kasir/_expo/static/js/web/offline-register-4c291c4f0667531a816e035b572f1987.js": "4c291c4f0667531a816e035b572f19872357ec96ba37ac09b3b80c97eb1f91b2",
-  "/kasir/_sitemap.html": "72d7abd602087e617d9c417cd482a9b80cc6b344d382fa066815ed0724558e4b",
+  "/kasir/_sitemap.html": "ebb32f38c914fb98486f7d0127b5096633411a543f3d6a1d0512cef6123f6edd",
   "/kasir/assets/assets/images/vora-logo-transparent.d7cd054dc9159f2788f123e1e310a242.png": "687f75ee87150f4b46dca28510e733fcb895f190f73de4f151691c2c669f996a",
   "/kasir/assets/node_modules/@expo-google-fonts/material-symbols/400Regular/MaterialSymbols_400Regular.2b81756ebf253c05d4eb3235002630b9.ttf": "53e4f7bd9f6ee6bbd8d428f2cb38a0e0036f1afa0d9731cf18eac75f6b59fca3",
   "/kasir/assets/node_modules/expo-router/assets/arrow_down.017bc6ba3fc25503e5eb5e53826d48a8.png": "6deca32b56b97fa1fa87facd6996b46cc45190a553400e7febdf1d2093099b57",
@@ -27,21 +27,21 @@ const assets = {
   "/kasir/assets/node_modules/expo-router/assets/react-navigation/elements/search-icon.286d67d3f74808a60a78d3ebf1a5fb57.png": "5d075e0c287c4f4441b5b5c8fc7ea5cd27c11bb617ecea09755955bcb1889083",
   "/kasir/assets/node_modules/expo-router/assets/sitemap.412dd9275b6b48ad28f5e3d81bb1f626.png": "acf691957a3bcce7d195856dce98a5cf14dce10bea28aa5c10b3550c078e23b5",
   "/kasir/assets/node_modules/expo-router/assets/unmatched.20e71bdf79e3a97bf55fd9e164041578.png": "efc79da3c4c97dfb1571bff6202958ab0529c5aa31e8392600578b3e359d1447",
-  "/kasir/attendance.html": "5310f4088025d5059264b9e19685c8d81d00d21463ce80ef71d1d99d8f8275e6",
-  "/kasir/expenses.html": "5310f4088025d5059264b9e19685c8d81d00d21463ce80ef71d1d99d8f8275e6",
+  "/kasir/attendance.html": "8189598f31059bc47353d3080829a9c83e2181b9848e964e556a239c3cd69c7c",
+  "/kasir/expenses.html": "8189598f31059bc47353d3080829a9c83e2181b9848e964e556a239c3cd69c7c",
   "/kasir/favicon.ico": "29249985e929c07492999b4576e37bc8cf8187d9ce40eb300ca0797d378a4dda",
-  "/kasir/guide.html": "5310f4088025d5059264b9e19685c8d81d00d21463ce80ef71d1d99d8f8275e6",
-  "/kasir/index.html": "5310f4088025d5059264b9e19685c8d81d00d21463ce80ef71d1d99d8f8275e6",
-  "/kasir/inventory.html": "5310f4088025d5059264b9e19685c8d81d00d21463ce80ef71d1d99d8f8275e6",
-  "/kasir/orders.html": "5310f4088025d5059264b9e19685c8d81d00d21463ce80ef71d1d99d8f8275e6",
-  "/kasir/payment.html": "5310f4088025d5059264b9e19685c8d81d00d21463ce80ef71d1d99d8f8275e6",
-  "/kasir/pos.html": "5310f4088025d5059264b9e19685c8d81d00d21463ce80ef71d1d99d8f8275e6",
-  "/kasir/reports.html": "5310f4088025d5059264b9e19685c8d81d00d21463ce80ef71d1d99d8f8275e6",
-  "/kasir/sales.html": "5310f4088025d5059264b9e19685c8d81d00d21463ce80ef71d1d99d8f8275e6",
-  "/kasir/settings.html": "5310f4088025d5059264b9e19685c8d81d00d21463ce80ef71d1d99d8f8275e6",
-  "/kasir/setup-outlet.html": "a019b38468a148ced61a92d90dcc4be1541835fc885d3781580349a8396a2047",
-  "/kasir/staff.html": "40fb23e1d84995f51d9960bc04c0f5c759f5b227fa0a8ad65b8fb7e84e82763d",
-  "/kasir/success.html": "40fb23e1d84995f51d9960bc04c0f5c759f5b227fa0a8ad65b8fb7e84e82763d"
+  "/kasir/guide.html": "8189598f31059bc47353d3080829a9c83e2181b9848e964e556a239c3cd69c7c",
+  "/kasir/index.html": "8189598f31059bc47353d3080829a9c83e2181b9848e964e556a239c3cd69c7c",
+  "/kasir/inventory.html": "8189598f31059bc47353d3080829a9c83e2181b9848e964e556a239c3cd69c7c",
+  "/kasir/orders.html": "8189598f31059bc47353d3080829a9c83e2181b9848e964e556a239c3cd69c7c",
+  "/kasir/payment.html": "8189598f31059bc47353d3080829a9c83e2181b9848e964e556a239c3cd69c7c",
+  "/kasir/pos.html": "8189598f31059bc47353d3080829a9c83e2181b9848e964e556a239c3cd69c7c",
+  "/kasir/reports.html": "8189598f31059bc47353d3080829a9c83e2181b9848e964e556a239c3cd69c7c",
+  "/kasir/sales.html": "8189598f31059bc47353d3080829a9c83e2181b9848e964e556a239c3cd69c7c",
+  "/kasir/settings.html": "8189598f31059bc47353d3080829a9c83e2181b9848e964e556a239c3cd69c7c",
+  "/kasir/setup-outlet.html": "eba5821c779c78ff04ffabc50e1bc8f311d2dd45f6ea0341a95b2838743f7bbe",
+  "/kasir/staff.html": "182ad8c4e065e3fdc76ad61b7a9b73e3b7eddcd12c1e84a3a771b07cf5d83307",
+  "/kasir/success.html": "182ad8c4e065e3fdc76ad61b7a9b73e3b7eddcd12c1e84a3a771b07cf5d83307"
 };
 const routes = {
   "/kasir/+not-found.html": "/kasir/+not-found.html",
@@ -94,7 +94,7 @@ const routes = {
   "/kasir/success": "/kasir/success.html"
 };
 const prefix = 'vora-public-kasir-shell:';
-const cacheName = prefix + 'dcc54f6499189a9c20076374dff7e5eb';
+const cacheName = prefix + 'aa85a1737c61d71634ebdc6ab339aa52';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

@@ -1,0 +1,37 @@
+{
+  "app": "VORA POS",
+  "version": "1.0.47",
+  "generatedAt": "2026-12-30T02:07:26.192Z",
+  "basePath": "/kasir/pancajaya",
+  "backend": "https://pjycdyrwdcjhxmdjzxto.supabase.co",
+  "routes": [
+    "+not-found.html",
+    "_sitemap.html",
+    "attendance.html",
+    "expenses.html",
+    "guide.html",
+    "index.html",
+    "inventory.html",
+    "orders.html",
+    "payment.html",
+    "pos.html",
+    "reports.html",
+    "sales.html",
+    "settings.html",
+    "setup-outlet.html",
+    "staff.html",
+    "success.html"
+  ],
+  "javascript": [
+    {
+      "path": "_expo/static/js/web/entry-2cf10b29ded7fcf63e7417c302446df3.js",
+      "sha256": "1a2cb93e6f7e8581dba343917f20ad2ab76013c81d0de9efec304fc6187f9e01"
+    },
+    {
+      "path": "_expo/static/js/web/index-0762a959320f7c0d2011ff4435f1b073.js",
+      "sha256": "cbe6327af581dbfaa984fd6217a2a77d4834dd3ab26026f581c5f2cc16caddc8"
+    }
+  ],
+  "webFeatureRevision": "pc-receipt-2026-12-30",
+  "sourceManifestSHA256": "73c8c9b4386dd0e96154cd90881b708c586f12f15e61aa5e8149cd1a03a01508"
+}

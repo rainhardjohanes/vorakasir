@@ -27,6 +27,21 @@ export function dateLabel(iso, { short = false } = {}) {
 export function formatRange({ start, end }) {
   return start === end ? dateLabel(start, { short: true }) : `${dateLabel(start, { short: true })} – ${dateLabel(end, { short: true })}`;
 }
+// Inclusive window on business dates, independent of today and browser time zone.
+// Jan 1 ends Mar 31. Jan 31 ends Apr 30, without JS rolling over into May.
+export function lastSalesDay(start) {
+  validateRange({ start, end: start });
+  const target = shiftMonth(start, 3);
+  const last = shiftDate(shiftMonth(target, 1), -1);
+  return shiftDate(target, Math.min(Number(start.slice(-2)) - 1, Number(last.slice(-2))) - 1);
+}
+export function validateSalesRange(range) {
+  const last = lastSalesDay(range?.start);
+  validateRange({ start: range?.end, end: range?.end });
+  if (range.end < range.start) throw new Error('Pilih tanggal akhir setelah atau sama dengan tanggal awal.');
+  if (range.end > last) throw new Error('Pilih maksimal 3 bulan, sampai ' + dateLabel(last, { short: true }) + '.');
+  return validateRange(range);
+}
 export function rangePresets(today) {
   const first = monthStart(today), weekStart = shiftDate(today, -(utcDate(today).getUTCDay() + 6) % 7);
   return [
@@ -46,7 +61,8 @@ export function selectRangeDate(range, date) {
 }
 
 // Draft selection stays inside the dialog. Reports only change after Apply.
-export function mountDateRange(panel, { range, onApply, signal }) {
+export function mountDateRange(panel, { range, onApply, signal, salesDetail = false }) {
+  const validate = salesDetail ? validateSalesRange : validateRange;
   const host = panel.querySelector('[data-range-picker]');
   const summary = panel.querySelector('[data-range-summary]');
   const apply = panel.querySelector('[data-range-apply]');
@@ -59,8 +75,21 @@ export function mountDateRange(panel, { range, onApply, signal }) {
   const listen = (target, event, handler) => target.addEventListener(event, handler, { signal });
   const validationError = () => {
     if (!draft.end) return '';
-    try { validateRange(draft); return ''; } catch (error) { return error.message; }
+    try { validate(draft); return ''; } catch (error) { return error.message; }
   };
+  function monthSelector() {
+    const year = Number(month.slice(0, 4)), current = Number(today.slice(0, 4));
+    const months = Array.from({length:12}, (_, i) => {
+      const number = String(i + 1).padStart(2, '0');
+      const label = utcDate('2024-' + number + '-01').toLocaleDateString('id-ID', {month:'long',timeZone:'UTC'});
+      return `<option value="${number}" ${number===month.slice(5,7)?'selected':''}>${h(label)}</option>`;
+    });
+    // The menu extends backwards when an earlier year is chosen.
+    const years = [];
+    for (let y=Math.max(current+1,year); y>=Math.max(1,Math.min(current,year)-20); y--)
+      years.push(`<option value="${y}" ${y===year?'selected':''}>${y}</option>`);
+    return `<select aria-label="Bulan kalender" data-range-month>${months.join('')}</select><select aria-label="Tahun kalender" data-range-year>${years.join('')}</select>`;
+  }
   function calendar(value) {
     const title = utcDate(value).toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     const cells = monthDays(value);
@@ -69,15 +98,19 @@ export function mountDateRange(panel, { range, onApply, signal }) {
       const start = date === draft.start, end = date === draft.end;
       return `<td class="range-cell ${contains(date, draft.start, draft.end) ? 'in-range' : ''} ${start ? 'range-start' : ''} ${end ? 'range-end' : ''}"><button type="button" class="range-day ${date === today ? 'is-today' : ''}" data-date="${date}" tabindex="${date === focusDate ? '0' : '-1'}" aria-label="${h(dateLabel(date))}${start ? ', tanggal awal' : ''}${end ? ', tanggal akhir' : ''}" aria-pressed="${contains(date, draft.start, draft.end) || start}" ${date === today ? 'aria-current="date"' : ''}>${Number(date.slice(-2))}</button></td>`;
     }).join('')}</tr>`).join('');
-    return `<section class="range-month" aria-label="${h(title)}"><h3>${h(title)}</h3><table class="range-calendar" aria-label="${h(title)}"><thead><tr>${['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map(day => `<th scope="col">${day}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></section>`;
+    return `<section class="range-month" aria-label="${h(title)}"><h3>${value===month?monthSelector():h(title)}</h3><table class="range-calendar" aria-label="${h(title)}"><thead><tr>${['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'].map(day => `<th scope="col">${day}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></section>`;
   }
   function paint(focusSelector) {
     if (!visible(focusDate)) focusDate = month;
     const error = validationError();
-    host.innerHTML = `<div class="range-layout"><nav class="range-presets" aria-label="Pilihan periode cepat"><span class="range-eyebrow">PERIODE CEPAT</span>${presets.map(preset => `<button type="button" data-range-preset="${preset.id}" class="range-preset ${draft.start === preset.start && draft.end === preset.end ? 'selected' : ''}" aria-pressed="${draft.start === preset.start && draft.end === preset.end}">${preset.label}</button>`).join('')}</nav><div class="range-main"><div class="range-endpoints"><div class="range-endpoint ${draft.end ? '' : 'has-selection'}"><span>Dari tanggal</span><strong>${h(dateLabel(draft.start))}</strong></div><span class="range-between" aria-hidden="true">${icon('arrow')}</span><div class="range-endpoint ${draft.end ? '' : 'awaiting'}"><span>Sampai tanggal</span><strong>${draft.end ? h(dateLabel(draft.end)) : 'Pilih tanggal akhir'}</strong></div></div><div class="range-calendar-wrap"><div class="range-month-nav"><button type="button" class="icon-btn range-prev" data-range-nav="-1" aria-label="Bulan sebelumnya">${icon('chevron')}</button><button type="button" class="icon-btn" data-range-nav="1" aria-label="Bulan berikutnya">${icon('chevron')}</button></div><div class="range-months">${calendar(month)}${wide.matches ? calendar(shiftMonth(month, 1)) : ''}</div></div><p class="range-hint" aria-live="polite">${draft.end ? 'Klik tanggal untuk mulai memilih rentang baru.' : 'Sekarang pilih tanggal akhir. Klik tanggal yang sama untuk satu hari.'}</p><p id="period-error" role="alert">${h(error)}</p></div></div>`;
+    host.innerHTML = `<div class="range-layout"><nav class="range-presets" aria-label="Pilihan periode cepat"><span class="range-eyebrow">PERIODE CEPAT</span>${presets.map(preset => `<button type="button" data-range-preset="${preset.id}" class="range-preset ${draft.start === preset.start && draft.end === preset.end ? 'selected' : ''}" aria-pressed="${draft.start === preset.start && draft.end === preset.end}">${preset.label}</button>`).join('')}</nav><div class="range-main"><div class="range-endpoints"><div class="range-endpoint ${draft.end ? '' : 'has-selection'}"><span>Dari tanggal</span><strong>${h(dateLabel(draft.start))}</strong></div><span class="range-between" aria-hidden="true">${icon('arrow')}</span><div class="range-endpoint ${draft.end ? '' : 'awaiting'}"><span>Sampai tanggal</span><strong>${draft.end ? h(dateLabel(draft.end)) : 'Pilih tanggal akhir'}</strong></div></div><div class="range-calendar-wrap"><div class="range-month-nav"><button type="button" class="icon-btn range-prev" data-range-nav="-1" aria-label="Bulan sebelumnya">${icon('chevron')}</button><button type="button" class="icon-btn" data-range-nav="1" aria-label="Bulan berikutnya">${icon('chevron')}</button></div><div class="range-months">${calendar(month)}${wide.matches ? calendar(shiftMonth(month, 1)) : ''}</div></div><p class="range-hint" aria-live="polite">${draft.end ? 'Klik tanggal untuk mulai memilih rentang baru.' : salesDetail ? 'Pilih tanggal akhir hingga ' + h(dateLabel(lastSalesDay(draft.start), { short: true })) + '.' : 'Sekarang pilih tanggal akhir. Klik tanggal yang sama untuk satu hari.'}</p></div></div>`;
     const days = draft.end ? Math.round((utcDate(draft.end) - utcDate(draft.start)) / DAY) + 1 : 0;
     summary.innerHTML = `<strong>${draft.end ? h(formatRange(draft)) : h(dateLabel(draft.start)) + ' – …'}</strong><span>${draft.end ? `${days} hari dipilih` : 'Pilih tanggal akhir untuk melanjutkan'}</span>`;
     apply.disabled = !draft.end || !!error;
+    if (error) {
+      const tip = summary.querySelector('span');
+      tip.id = 'period-error'; tip.textContent = error;
+    }
     if (focusSelector) {
       const focused = host.querySelector(focusSelector);
       focused?.focus({ preventScroll: true });
@@ -96,6 +129,13 @@ export function mountDateRange(panel, { range, onApply, signal }) {
       cell.classList.toggle('preview-end', !!range && button.dataset.date === range.end);
     });
   }
+  listen(host, 'change', event => {
+    if (!event.target.matches('[data-range-year],[data-range-month]')) return;
+    const year = host.querySelector('[data-range-year]').value.padStart(4,'0');
+    month = year + '-' + host.querySelector('[data-range-month]').value + '-01';
+    focusDate = month; hoverDate = '';
+    paint(event.target.matches('[data-range-year]') ? '[data-range-year]' : '[data-range-month]');
+  });
   listen(host, 'click', event => {
     const button = event.target.closest('button');
     if (!button) return;
@@ -145,7 +185,7 @@ export function mountDateRange(panel, { range, onApply, signal }) {
   });
   listen(apply, 'click', () => {
     if (!draft.end || validationError()) return;
-    onApply({ ...validateRange(draft) });
+    onApply({ ...validate(draft) });
   });
   listen(wide, 'change', () => {
     const active = panel.ownerDocument.activeElement;

@@ -98,12 +98,54 @@ export async function saveCommissionGroup(client,user,outlet,draft,existing,oper
   if(result.rule.id!==rule.id || result.rule.version!==(existing?.version||0)+1 || typeof result.replayed!=='boolean'||flexibleKey(result.rule)!==flexibleKey(rule))throw new TypeError('Konfirmasi penyimpanan belum cocok. Periksa kembali permintaan yang sama.');
   return result;
 }
-export async function loadCommissionReport(client,user,outlet,range,signal) {
+// One recent validated report in tab memory. Do not persist staff data or
+// reuse a prior permission check. A manual reload always clears this slot.
+export function commissionMemory() {
+  let entry, timer;
+  function clear(){clearTimeout(timer);entry=undefined;}
+  return {
+    clear,
+    read(key){
+      const age=Date.now()-entry?.at;
+      if(entry?.key===key&&age>=0&&age<30000)return entry.report;
+      clear();
+    },
+    put(key,report){
+      clear(); entry={key,report,at:Date.now()}; timer=setTimeout(clear,30000);
+    },
+  };
+}
+export async function loadCommissionReport(client,user,outlet,range,signal,{features,memory,salesReport}={}) {
   validateRange(range); await verifyOwner(client,user,outlet,signal);
+  abort(signal);
+  const eligible=memory && features?.subscription_active===true && features.tier==='premium' &&
+    features.staff_commissions===true && features.pilot_enabled===true && Number.isSafeInteger(features.version);
+  const key=JSON.stringify([user.id,outlet.id,range.start,range.end,features?.version,outlet.subscription_end_date]);
+  const prior=eligible && !salesReport && memory.read(key);
+  if(prior)return validateCommissionReport(prior,outlet,range);
+  memory?.clear();
   const data = await rpc(client,'vora_commission_report',{p_outlet_id:outlet.id,p_date_from:range.start,p_date_until:range.end},signal);
   validateCommissionReport(data,outlet,range);
-  const sales=await collect(()=>client.from('sales').select('id,outlet_id,date,cart_data').eq('outlet_id',outlet.id).gte('date',range.start).lte('date',range.end),r=>r.outlet_id===outlet.id&&r.date>=range.start&&r.date<=range.end,signal);
-  return validateCommissionReport(mergeHistoricalCommissionReport(data,sales,outlet,range),outlet,range);
+  const inRange=r=>r.outlet_id===outlet.id&&r.date>=range.start&&r.date<=range.end;
+  let sales;
+  if(salesReport){
+    // Performance loads the complete, unfiltered sales report in parallel.
+    const existing=await salesReport;
+    abort(signal);
+    if(existing?.outletId!==outlet.id||existing.range?.start!==range.start||existing.range?.end!==range.end||
+        !Array.isArray(existing.sales)||!existing.sales.every(inRange)) throw new TypeError('Periode atau outlet penjualan tidak sesuai.');
+    sales=existing.sales;
+  }else{
+    // Same marker as isImportedHistory. JSON -> retains explicit JSON null
+    // (bad archive), while a missing key produces SQL NULL (native receipt).
+    sales=await collect(()=>client.from('sales').select('id,outlet_id,date,cart_data')
+      .eq('outlet_id',outlet.id).gte('date',range.start).lte('date',range.end)
+      .not('cart_data->0->_voraMigration','is',null),inRange,signal);
+  }
+  abort(signal);
+  const report=validateCommissionReport(mergeHistoricalCommissionReport(data,sales,outlet,range),outlet,range);
+  if(eligible)memory.put(key,report);
+  return report;
 }
 export function validateCommissionReport(data,outlet,range) {
   if (!data || data.outlet_id !== outlet.id || data.date_from !== range.start || data.date_until !== range.end || !Array.isArray(data.items)) throw new TypeError('Laporan komisi tidak lengkap atau periode tidak sesuai.');

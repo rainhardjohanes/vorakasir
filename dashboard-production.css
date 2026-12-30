@@ -46,11 +46,17 @@ button:disabled{opacity:.6;cursor:wait}.page-heading-actions{flex-wrap:wrap}.top
 .range-endpoint strong{display:block;font-size:14px;font-weight:750;color:#192b20}
 .range-endpoint.awaiting{background:#f1f8f1;border-color:#4b8557;border-style:dashed}
 .range-between{display:flex;color:#496a50}.range-between .icon{width:17px}
-.range-calendar-wrap{position:relative}.range-month-nav{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;pointer-events:none}
+.range-calendar-wrap{position:relative}.range-month-nav{position:absolute;inset:4px 0 auto;display:flex;justify-content:space-between;pointer-events:none}
 .range-month-nav .icon-btn{pointer-events:auto;width:36px;height:36px;min-width:36px;min-height:36px;border:1px solid #e2e9e2;border-radius:9px;color:#244f34;background:#fff}
 .range-month-nav .icon-btn:hover{background:#edf5ec}.range-prev .icon{transform:rotate(180deg)}
 .range-months{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
 .range-month{min-width:0}.range-month h3{font-size:16px;font-weight:750;line-height:36px;text-align:center;margin:0 33px 12px;white-space:nowrap}
+.range-month h3{display:flex;align-items:center;justify-content:center;min-height:44px;gap:5px;margin-inline:39px}
+.range-month h3 select{appearance:auto;flex:0 1 auto;min-width:0;width:auto;height:36px;padding:0 4px;background:#fff;color:#195237;border:1px solid #cee0d3;border-radius:8px;font:inherit;font-size:14px;cursor:pointer}
+.range-month h3 select[data-range-year]{flex-shrink:0}
+.range-month h3 select:focus-visible{outline:2px solid #215f40;outline-offset:1px}
+.date-range-panel .range-summary #period-error{color:#96341d;margin:0}
+@media(max-width:380px){.range-month h3 select{font-size:12px;padding:0 2px}}
 .range-calendar{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0 5px}
 .range-calendar th{text-align:center;color:#546258;font-size:11px;font-weight:700;height:26px;padding:0;border:0;background:transparent}
 .range-calendar td{height:36px;padding:0;text-align:center;border:0;background:transparent}

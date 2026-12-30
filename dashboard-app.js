@@ -13,10 +13,10 @@ import { promotionsShell, mountPromotions } from '/dashboard-promotions.js';
 import { loadUnpaidOrders } from '/dashboard-unpaid-orders-data.js';
 import { renderUnpaidOrders, bindUnpaidOrders } from '/dashboard-unpaid-orders.js';
 import { loadOutletFeatures, hasCommissionPilot } from '/dashboard-operations-data.js';
-import { loadCommissionReport } from '/dashboard-commissions-data.js';
+import { loadCommissionReport, commissionMemory } from '/dashboard-commissions-data.js?v=reportwindow1';
 import { renderCommissionReport, bindCommissionReport, readCommissionReportFilters } from '/dashboard-commissions.js';
 import { createCommissionWorkbook } from '/dashboard-commission-workbook.js';
-import { loadStaffPerformance } from '/dashboard-staff-performance-data.js';
+import { loadStaffPerformance } from '/dashboard-staff-performance-data.js?v=reportwindow1';
 import { renderStaffPerformance, bindStaffPerformance, readStaffPerformanceFilters } from '/dashboard-staff-performance.js';
 import { createStaffPerformanceWorkbook } from '/dashboard-staff-performance-workbook.js';
 import { createStaffPerformancePrintMarkup } from '/dashboard-staff-performance-print.js';
@@ -28,7 +28,7 @@ import { icon, escape as h } from '/dashboard-icons.js';
 import { renderAuth, bindAuth } from '/dashboard-auth.js';
 import { renderReport, bindReport, readSalesFilters } from '/dashboard-reports.js';
 import { loadOperations, renderOperations, bindOperations } from '/dashboard-operations.js?v=20261214.extra1';
-import { formatRange, mountDateRange } from '/dashboard-date-range.js';
+import { formatRange, mountDateRange, validateSalesRange } from '/dashboard-date-range.js?v=reportwindow1';
 import { renderSubscriptionCard, billingReturnId } from '/dashboard-subscription.js?v=billing2';
 import { createReportWorkbook, reportWorkbookModel, REPORT_XLSX_MIME } from '/dashboard-report-workbook.js?v=salespdf1';
 import { createExtraWorkbook } from '/dashboard-extra-reports.js';
@@ -46,9 +46,12 @@ function createClient(authStorage) {
 let authStorage = createAuthStorage(storage), client = createClient(authStorage);
 const app = document.querySelector('#app'), modalRoot = document.querySelector('#modal-root');
 const identity = identityGuard(), outletsScope = requestScope(), pageScope = requestScope();
+const recentCommission = commissionMemory();
 const authRoutes = new Set(['login','signup','verify','business','forgot','reset']);
 let billingReturn = location.search ? billingReturnId(location.search) : null;
 const operationRoutes = new Set(['subscription','products','settings','promotions','customers','inventory']);
+// These views all expose individual receipts in their downloads.
+const salesDetails = new Set(['sales','overview','reports']);
 const titles = {
   subscription:['Langganan','Pilih paket dan lihat riwayat pembayaran untuk outlet ini.'],
   'attendance-report':['Absensi karyawan','Lihat catatan masuk dan pulang karyawan pada outlet terpilih.'],
@@ -101,6 +104,7 @@ function beginManualRefresh() {
 }
 async function refreshDashboard() {
   if(!beginManualRefresh())return;
+  recentCommission.clear();
   try{await(state.outlets.length?render():refreshSession());}
   finally{manualRefreshBusy=false;}
 }
@@ -162,6 +166,7 @@ function loading(message='Memuat data outlet…') { return `<div class="loading-
 function errorView(message) { return `<div class="card error-state" role="alert"><h2>Data belum tersedia</h2><p>${h(message)}</p><button class="btn btn-primary" data-action="refresh">Coba lagi</button><button class="btn btn-secondary" data-action="logout">Keluar akun</button></div>`; }
 function resetData() { clearPrintSnapshot(); subscriptionRefreshRequest=null;outletsScope.cancel();pageScope.cancel();state.outlets=[];state.outletId='';state.report=null;state.data=null;state.unpaid=null;state.commissionPilotEnabled=false;state.commissionEnabled=false;state.ready=false;state.error='';cleanupPage?.();cleanupPage=null;closeModal(); }
 async function adoptSession(session, preferredOutlet) {
+  recentCommission.clear();
   const user=session?.user||null;
   if(identity.id!==user?.id){identity.set(user?.id||null);resetData();}
   state.user=user;
@@ -208,6 +213,7 @@ function commonApi(sequence,signal) {
 }
 async function render() {
   clearPrintSnapshot();
+  if(!state.user||operationRoutes.has(route()))recentCommission.clear();
   const sequence=++renderSequence;cleanupPage?.();cleanupPage=null;pageScope.cancel();closeModal();
   let current=route();document.body.classList.remove('menu-open');
   if(!state.user){
@@ -224,6 +230,16 @@ async function render() {
   document.body.classList.remove('auth-mode');document.title=`${titles[current][0]} · VORA Backoffice`;
   const scope=pageScope.begin(),validIdentity=identity.capture(),selected=outlet();state.loading=true;state.report=null;state.data=null;state.unpaid=null;state.commissionPilotEnabled=false;state.commissionEnabled=false;state.error='';
   app.innerHTML=shell(current,loading());syncMenuAccess();window.scrollTo(0,0);
+  if(salesDetails.has(current)){
+    try { validateSalesRange(state.range); }
+    catch(error){
+      // A different report may have left a valid 93-day period selected.
+      // Don't fetch or silently trim it when the user navigates to sales.
+      state.loading=false;state.error=error.message;
+      app.innerHTML=shell(current,`<div class="card error-state" role="alert"><h2>Pilih periode penjualan</h2><p>${h(state.error)}</p><button class="btn btn-primary" data-action="period">Ubah periode</button></div>`);
+      syncMenuAccess();return;
+    }
+  }
   try{
     // Billing remains available after expiry. Never require report or POS feature access to renew.
     if(current==='subscription'){
@@ -239,6 +255,8 @@ async function render() {
       return;
     }
     const features=!operationRoutes.has(current)?await loadOutletFeatures(client,selected,scope.signal):null;
+    if(!scope.current()||!validIdentity())return;
+    if(!features?.staff_commissions||!features?.subscription_active)recentCommission.clear();
     if(current==='commission-report'&&features?.pilot_enabled!==true)throw new Error('Halaman belum tersedia untuk outlet ini.');
     const eventRegister = current === 'refunds' && new URLSearchParams(location.hash.split('?')[1]).get('tab') !== 'struk';
     const attendance = current === 'attendance-report' ? await Promise.all([
@@ -251,7 +269,12 @@ async function render() {
     const value = warehouse ? await warehouse[0].loadInventoryWorkspace(client,state.user,selected,scope.signal,{tab:new URLSearchParams(location.hash.split('?')[1]).get('tab')}) : attendance ? await attendance[0].loadAttendanceReport(client,state.user,selected,state.range,scope.signal)
       : eventRegister ? await loadRefundRegister(client,state.user.id,selected,state.range,scope.signal) : current==='sales-analysis'
       ? await loadSalesAnalysis(client,state.user.id,selected,state.outlets,state.range,scope.signal,new URLSearchParams(location.hash.split('?')[1]).get('scope')==='all')
-      : ['promotions','customers'].includes(current)?{outletId:selected.id,featureOwnerId:state.user.id,settings:{outlet_id:selected.id,profile_data:{businessName:selected.businessName}},features:await loadOutletFeatures(client,selected,scope.signal)}:current==='saved-orders'?await loadUnpaidOrders(client,state.user,selected,scope.signal):current==='shift-report'?await loadShiftReportSnapshot(client,state.user,selected,state.range,scope.signal):current==='staff-performance'?await loadStaffPerformance(client,state.user,selected,state.range,features,scope.signal):current==='commission-report'?await loadCommissionReport(client,state.user,selected,state.range,scope.signal):operationRoutes.has(current)?await loadOperations(client,state.user,selected,scope.signal):await loadReport(client,state.user.id,selected,state.range,scope.signal,{inventoryFinance:['overview','reports','profit'].includes(current)});
+      : ['promotions','customers'].includes(current)?{outletId:selected.id,featureOwnerId:state.user.id,settings:{outlet_id:selected.id,profile_data:{businessName:selected.businessName}},features:await loadOutletFeatures(client,selected,scope.signal)}
+      : current==='saved-orders'?await loadUnpaidOrders(client,state.user,selected,scope.signal)
+      : current==='shift-report'?await loadShiftReportSnapshot(client,state.user,selected,state.range,scope.signal)
+      : current==='staff-performance'?await loadStaffPerformance(client,state.user,selected,state.range,features,scope.signal,recentCommission)
+      : current==='commission-report'?await loadCommissionReport(client,state.user,selected,state.range,scope.signal,{features,memory:recentCommission})
+      : operationRoutes.has(current)?await loadOperations(client,state.user,selected,scope.signal):await loadReport(client,state.user.id,selected,state.range,scope.signal,{inventoryFinance:['overview','reports','profit'].includes(current)});
     if(sequence!==renderSequence||!scope.current()||!validIdentity())return;
     let unitPilot;
     if(operationRoutes.has(current)){
@@ -289,6 +312,7 @@ async function render() {
   }catch(error){if(sequence!==renderSequence||!scope.current()||!validIdentity())return;state.loading=false;state.error=safeError(error);app.innerHTML=shell(current,errorView(state.error));syncMenuAccess();}
 }
 async function logout({broadcast=true}={}) {
+  recentCommission.clear();
   restoringSession=false;pendingAuthUserId=null;billingReturn=null;
   if(logoutBusy)return;
   logoutBusy=true;logoutEventSeen=false;
@@ -341,6 +365,10 @@ function openReportExport(entirePeriod,{shiftId,kind}={}){
   const saved=view==='saved-orders',special=saved||view==='attendance-report';
   const report=saved?state.unpaid:state.report;
   if(!report||!selected||state.loading||state.error||!host)return;
+  if(salesDetails.has(view)){
+    try {validateSalesRange(range);validateSalesRange(report.range);}
+    catch(error){toast(error.message);return;}
+  }
   const hash=location.hash,sequence=renderSequence,validIdentity=identity.capture();
   const options={view,outlet:selected,range,report,generatedAt:new Date().toISOString()};
   let workbook=createReportWorkbook;
@@ -460,9 +488,14 @@ function openReportExport(entirePeriod,{shiftId,kind}={}){
 }
 
 function periodDialog() {
-  const el=modal({title:'Periode laporan',description:'Pilih tanggal awal dan akhir. Maksimal 93 hari, mengikuti tanggal bisnis pada transaksi.',content:'<div data-range-picker></div>',footer:'<div class="range-summary" data-range-summary aria-live="polite"></div><div class="range-footer-actions"><button class="btn btn-secondary" data-close-modal>Batal</button><button class="btn btn-primary" type="button" data-range-apply>Terapkan</button></div>'});
+  const salesDetail=salesDetails.has(route());
+  const description=salesDetail?'Maksimal 3 bulan per laporan. Pilih bulan dan tahun untuk melihat transaksi lama.':'Pilih tanggal awal dan akhir. Maksimal 93 hari, mengikuti tanggal bisnis pada transaksi.';
+  const el=modal({title:'Periode laporan',description,content:'<div data-range-picker></div>',footer:'<div class="range-summary" data-range-summary aria-live="polite"></div><div class="range-footer-actions"><button class="btn btn-secondary" data-close-modal>Batal</button><button class="btn btn-primary" type="button" data-range-apply>Terapkan</button></div>'});
   el.classList.add('date-range-panel');
-  mountDateRange(el,{range:state.range,signal:modalCleanup.signal,onApply:range=>{state.range=range;void render();}});
+  mountDateRange(el,{range:state.range,salesDetail,signal:modalCleanup.signal,onApply:range=>{
+    if(range.start!==state.range.start||range.end!==state.range.end)recentCommission.clear();
+    state.range=range;void render();
+  }});
 }
 async function refreshSubscription() {
   if(subscriptionRefreshRequest||!state.user||!outlet())return;
@@ -486,7 +519,7 @@ function action(name) {
   if(name==='export')return exportReport();if(name==='period')return periodDialog();
   if(name==='outlet'){
     const el=modal({title:'Pilih outlet',description:'Laporan, produk, dan pengaturan hanya untuk outlet yang dipilih.',content:state.outlets.map(o=>`<button class="outlet-option ${o.id===state.outletId?'selected':''}" data-outlet-id="${h(o.id)}">${icon('store')}<span><strong>${h(outletDisplayName(o))}</strong><small>${h(o.address||'')}</small></span>${o.id===state.outletId?'<span class="badge">Dipilih</span>':''}</button>`).join('')});
-    el.querySelectorAll('[data-outlet-id]').forEach(b=>b.addEventListener('click',()=>{if(!state.outlets.some(o=>o.id===b.dataset.outletId))return;state.outletId=b.dataset.outletId;state.data=null;state.report=null;void render();}));return;
+    el.querySelectorAll('[data-outlet-id]').forEach(b=>b.addEventListener('click',()=>{if(!state.outlets.some(o=>o.id===b.dataset.outletId))return;recentCommission.clear();state.outletId=b.dataset.outletId;state.data=null;state.report=null;void render();}));return;
   }
   if(name==='profile')return modal({title:'Akun pemilik bisnis',description:state.user?.email||'',content:`<p>Outlet aktif: <strong>${h(outletDisplayName(outlet()))}</strong></p><p>Keluar hanya mengakhiri sesi browser ini. Sesi aplikasi kasir tetap berjalan.</p>`,footer:'<button class="btn btn-secondary" data-close-modal>Tutup</button><button class="btn btn-primary" data-action="logout">Keluar akun</button>'});
   if(name==='search'){

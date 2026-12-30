@@ -1,15 +1,16 @@
 import { loadReport, validateRange } from '/dashboard-data.js';
-import { loadCommissionReport } from '/dashboard-commissions-data.js';
+import { loadCommissionReport } from '/dashboard-commissions-data.js?v=reportwindow1';
 import { staffPerformanceModel } from '/dashboard-staff-performance-model.js';
 
 // Use the existing owner-scoped, paginated readers. A failed commission read
 // must not turn into a zero commission or hide the saved service work.
-export async function loadStaffPerformance(client, user, outlet, range, features, signal) {
+export async function loadStaffPerformance(client, user, outlet, range, features, signal, memory) {
   const selectedRange = { ...validateRange(range) };
   const access = features?.pilot_enabled === true && features?.staff_commissions === true
     ? 'allowed' : features?.tier === 'starter' ? 'upgrade' : 'unavailable';
+  const salesReport = loadReport(client, user?.id, outlet, selectedRange, signal);
   const commission = access === 'allowed'
-    ? loadCommissionReport(client, user, outlet, selectedRange, signal)
+    ? loadCommissionReport(client, user, outlet, selectedRange, signal, { salesReport, features, memory })
       .then(report => ({ report, status: 'available' }))
       .catch(error => {
         if (signal?.aborted || error?.name === 'AbortError') throw error;
@@ -17,7 +18,7 @@ export async function loadStaffPerformance(client, user, outlet, range, features
       })
     : Promise.resolve({ report: null, status: access === 'upgrade' ? 'upgrade' : 'unavailable' });
   const [report, ledger] = await Promise.all([
-    loadReport(client, user?.id, outlet, selectedRange, signal), commission,
+    salesReport, commission,
   ]);
   if (signal?.aborted) throw new DOMException('Dibatalkan', 'AbortError');
   return staffPerformanceModel({ report, commissionReport: ledger.report,

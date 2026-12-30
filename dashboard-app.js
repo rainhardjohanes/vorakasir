@@ -314,6 +314,23 @@ function printSnapshot(options) {
   } catch { clearPrintSnapshot();toast('PDF belum dapat disiapkan. Periksa data dan coba lagi.'); }
 }
 window.addEventListener('afterprint',clearPrintSnapshot);
+// Only safe diagnostic codes are shown. Error details can contain customer or transaction data.
+function reportDownloadError(error,format){
+  const detail=String(error?.message||'');
+  if(/50\.000|terlalu panjang|melebihi batas|lebih pendek|lebih spesifik/i.test(detail))
+    return 'Laporan terlalu besar. Pilih periode lebih pendek atau persempit filter dan coba lagi.';
+  if(/lintas outlet|tidak sesuai outlet|lingkup outlet|periode laporan berubah/i.test(detail))
+    return 'Data laporan belum sesuai dengan outlet atau periode yang dipilih. Muat ulang data sebelum mengunduh. (EKSPOR-LINGKUP)';
+  if(/imported module|module script|loading chunk|load module/i.test(detail)||!navigator.onLine)
+    return 'Fitur unduh belum termuat. Periksa koneksi, lalu muat ulang dashboard. (EKSPOR-MODUL)';
+  if(/angka tidak valid|nilai sel|kolom laporan|nilai laporan/i.test(detail))
+    return 'Ada nilai laporan yang tidak dapat dibaca. Sampaikan periode dan kode EKSPOR-NILAI kepada tim VORA.';
+  if(/zona waktu/i.test(detail))
+    return 'Zona waktu laporan belum dapat dibaca. Hubungi tim VORA dengan kode EKSPOR-ZONA.';
+  const location=String(error?.stack||'').match(/\/dashboard-(?:vendor-)?([a-zA-Z-]+)\.js(?:\?[^:\s)]+)?:(\d+):\d+/);
+  const code='EKSPOR-'+format.toUpperCase()+(location?'-'+location[1].toUpperCase()+'-'+location[2]:'');
+  return 'File belum dapat dibuat. Coba muat ulang dashboard. Jika masih gagal, sampaikan periode dan kode '+code+' kepada tim VORA.';
+}
 function exportReport(){openReportExport(false)}
 function exportShiftReport(report,selected,{shiftId,kind}={}){
   if(route()!=='shift-report'||state.report!==report||outlet()!==selected||!['excel','pdf'].includes(kind))return;
@@ -409,10 +426,7 @@ function openReportExport(entirePeriod,{shiftId,kind}={}){
     }catch(error){
       if(!valid())return;
       status.classList.add('vx-failed');
-      status.textContent=/50\.000|terlalu panjang|melebihi batas|lebih pendek|lebih spesifik/i.test(error?.message||'')?
-        'Laporan terlalu besar. Pilih periode lebih pendek atau persempit filter dan coba lagi.':
-        !navigator.onLine?'Sambungkan internet untuk memuat fitur ekspor, lalu coba lagi.':
-        'File belum bisa dibuat. Periksa filter dan muat ulang laporan, lalu coba lagi.';
+      status.textContent=reportDownloadError(error,format);
     }finally{busy=false;if(valid())buttons.forEach(b=>b.disabled=false)}
   }
   for(const format of ['xlsx','pdf'])el.querySelector('#export-'+format).addEventListener('click',()=>download(format),{signal});

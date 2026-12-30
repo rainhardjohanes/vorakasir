@@ -28,7 +28,7 @@ export function readExpense(row) {
   const match = String(row.description || '').match(prefix);
   const category = match && EXPENSE_CATEGORIES.find(c => c.id === match[2]);
   return category ? { id: row.id, date: match[1], category: category.id, label: category.label,
-    description: match[3], amount: Number(row.amount), staff: row.staff_name, source: 'Kas laci', legacy: true } : null;
+    description: match[3], amount: Number(row.amount), staff: row.staff_name, source: 'Kas laci', legacy: true, record: row } : null;
 }
 export function cashFlowDescription(row) {
   const expense = readExpense(row);

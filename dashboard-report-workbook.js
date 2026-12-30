@@ -18,9 +18,7 @@ const itemHeaders = ['No. struk', 'ID transaksi', 'Tanggal usaha', 'Waktu struk'
 const itemMoneyHeaders = new Set(['Harga / item', 'Nilai item', 'Harga normal tercatat', 'Harga referensi nego', 'Harga minimum nego', 'Harga nego tercatat', 'Pokok pembayaran tercatat', 'Nilai order tercatat']);
 
 function text(value) {
-  const result = String(value ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, ' ');
-  if (result.length > 32767) throw new TypeError('Teks laporan terlalu panjang untuk satu sel Excel. Hubungi dukungan; isi tidak dipotong.');
-  return result;
+  return String(value ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, ' ');
 }
 function scalar(value) {
   if (value == null) return '—';
@@ -174,6 +172,68 @@ function addItemDetailSheet(workbook, model) {
   sheet.headerFooter = { oddFooter: '&LVORA Kasir · Rincian item&RHalaman &P dari &N' };
 }
 
+// Keep PDF and report data intact. Excel allows 32,767 UTF-16 units and 253
+// line feeds per cell. Only move affected cells, including merged captions.
+function preserveLongText(workbook) {
+  let extra, sheetNumber = 0;
+  // Excel decodes literal _xHHHH_ sequences in shared strings. Escape that
+  // underscore and encode CR before XML readers can normalize CRLF to LF.
+  function sharedText(value) {
+    if (!value.includes('_x') && !value.includes('\r')) return value;
+    return value.replace(/_(?=x[0-9A-Fa-f]{4}_)/g, '_x005F_').replace(/\r/g, '_x000D_');
+  }
+  function newSheet() {
+    const name = ++sheetNumber === 1 ? 'Teks lengkap' : 'Teks lengkap ' + sheetNumber;
+    const sheet = workbook.addWorksheet(name, { properties: { tabColor: { argb: colors.green } } });
+    sheet.columns = [{ width: 23 }, { width: 13 }, { width: 13 }, { width: 110 }];
+    const heading = sheet.addRow(['Lembar asal', 'Sel asal', 'Bagian', 'Isi lengkap sesuai urutan bagian']);
+    heading.height = 26;
+    heading.eachCell(cell => {
+      cell.font = { name: 'Aptos', size: 11, bold: true, color: { argb: colors.white } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: colors.green } };
+      cell.alignment = { vertical: 'middle' };
+    });
+    sheet.views = [{ state: 'frozen', ySplit: 1, showGridLines: false }];
+    sheet.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:1' };
+    return sheet;
+  }
+  const sources = workbook.worksheets.slice();
+  for (const source of sources) {
+    source.eachRow(row => row.eachCell(cell => {
+      if (cell.isMerged && cell.master !== cell) return;
+      const value = cell.value;
+      if (typeof value !== 'string') return;
+      if (value.length < 254 || (value.length <= 32767 && (value.match(/\n/g)?.length || 0) <= 253)) {
+        const encoded = sharedText(value);
+        if (encoded !== value) cell.value = encoded;
+        return;
+      }
+      let start = 0, part = 0;
+      if (!extra || extra.rowCount === 1048576) extra = newSheet();
+      const first = extra, rowNumber = first.rowCount + 1;
+      // Small blocks stay readable on the sheet. Never split a surrogate pair.
+      while (start < value.length) {
+        if (extra.rowCount === 1048576) extra = newSheet();
+        let end = start, breaks = 0;
+        while (end < value.length && end - start < 850 && breaks < 12) {
+          if (value[end] === '\n') breaks++;
+          end += value.codePointAt(end) > 0xffff ? 2 : 1;
+        }
+        const piece = value.slice(start, end);
+        const line = extra.addRow([source.name, cell.address, ++part, sharedText(piece)]);
+        line.height = 16 * (1 + breaks + Math.ceil(piece.length / 80));
+        line.font = { name: 'Aptos', size: 11, color: { argb: colors.ink } };
+        line.alignment = { vertical: 'top', wrapText: true };
+        line.getCell(4).numFmt = '@';
+        extra.autoFilter = 'A1:D' + line.number;
+        start = end;
+      }
+      cell.value = 'Lihat ' + first.name + ' mulai baris ' + rowNumber + ' (' + part + ' bagian)';
+      cell.numFmt = '@';
+    }));
+  }
+}
+
 /** Local-only XLSX bytes. Caller must recheck auth/outlet/range before exposing a link. */
 export async function createReportWorkbook(options) {
   // Capture all scalars before the asynchronous engine load to avoid mutable data.
@@ -227,5 +287,6 @@ export async function createReportWorkbook(options) {
   sheet.pageSetup.printArea = `A1:${sheet.getColumn(lastColumn).letter}${next - 1}`;
   sheet.headerFooter = { oddFooter: '&LVORA Kasir&RHalaman &P dari &N' };
   addItemDetailSheet(workbook, model);
+  preserveLongText(workbook);
   return new Uint8Array(await workbook.xlsx.writeBuffer({ useStyles: true, useSharedStrings: true }));
 }

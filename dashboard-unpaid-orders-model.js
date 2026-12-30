@@ -107,7 +107,9 @@ export function unpaidOrdersSummary(orders) {
     itemCount:orders.some(order=>order.itemCount===null)?null:orders.reduce((sum,order)=>sum+order.itemCount,0)};
 }
 
-export function buildUnpaidOrdersModel(snapshot,{query='',paymentState='all',sort='newest',page=1,pageSize=20,dateFrom='',dateUntil=''}={}) {
+// Share validation, filtering and ordering with the export. Only the screen
+// slices the results into pages. Never sort the source array in place.
+export function filteredUnpaidOrders(snapshot,{query='',paymentState='all',sort='newest',dateFrom='',dateUntil=''}={}) {
   if (!snapshot || !id(snapshot.outletId) || !Array.isArray(snapshot.orders) || snapshot.orders.some(order=>order.outletId!==snapshot.outletId)) throw new TypeError('Daftar pesanan tidak sesuai outlet.');
   if (!['all','open','partial','review'].includes(paymentState) || !['newest','oldest','reference'].includes(sort)) throw new TypeError('Filter pesanan tidak valid.');
   if (dateFrom&&!date(dateFrom)||dateUntil&&!date(dateUntil)||dateFrom&&dateUntil&&dateFrom>dateUntil) throw new TypeError('Pilih rentang tanggal pesanan yang valid.');
@@ -118,6 +120,11 @@ export function buildUnpaidOrdersModel(snapshot,{query='',paymentState='all',sor
       .filter(value=>typeof value==='string').join(' ').normalize('NFKC').toLocaleLowerCase('id-ID').includes(needle)));
   const compareText=(a,b)=>String(a||'').localeCompare(String(b||''),'id',{numeric:true,sensitivity:'base'});
   filtered.sort((a,b)=>(sort==='reference'?compareText(a.reference,b.reference):(sort==='oldest'?compareText(a.date,b.date):compareText(b.date,a.date)))||compareText(a.reference,b.reference)||compareText(a.id,b.id));
+  return filtered;
+}
+
+export function buildUnpaidOrdersModel(snapshot,{query='',paymentState='all',sort='newest',page=1,pageSize=20,dateFrom='',dateUntil=''}={}) {
+  const filtered=filteredUnpaidOrders(snapshot,{query,paymentState,sort,dateFrom,dateUntil});
   const size=Number.isSafeInteger(pageSize)&&pageSize>0?Math.min(pageSize,100):20,pages=Math.max(1,Math.ceil(filtered.length/size)),current=Number.isSafeInteger(page)&&page>0?Math.min(page,pages):1;
   return {...snapshot,rows:filtered.slice((current-1)*size,current*size),filteredCount:filtered.length,totalCount:snapshot.orders.length,page:current,pageSize:size,pageCount:pages,query:String(query),paymentState,sort,dateFrom,dateUntil,summary:unpaidOrdersSummary(filtered)};
 }

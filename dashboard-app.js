@@ -3,11 +3,11 @@ import { loadSalesAnalysis, renderSalesAnalysis } from '/dashboard-sales-analysi
 import { loadShiftReportSnapshot } from '/dashboard-shift-report-data.js';
 import { renderShiftReport, bindShiftReport, readShiftReportFilters } from '/dashboard-shift-report.js';
 import { buildShiftReportModel } from '/dashboard-shift-report-model.js';
-import { createShiftReportWorkbook, SHIFT_REPORT_XLSX_MIME } from '/dashboard-shift-report-workbook.js';
+import { createShiftReportWorkbook } from '/dashboard-shift-report-workbook.js';
 import { createShiftReportPrintMarkup } from '/dashboard-shift-report-print.js';
 import { customerDirectoryShell, bindCustomers } from '/dashboard-customers.js';
 import { renderTaxReport, bindTaxReport, readTaxReportFilters } from '/dashboard-tax-report.js';
-import { createTaxReportWorkbook, TAX_REPORT_XLSX_MIME } from '/dashboard-tax-report-workbook.js';
+import { createTaxReportWorkbook } from '/dashboard-tax-report-workbook.js';
 import { createTaxReportPrintMarkup } from '/dashboard-tax-report-print.js';
 import { promotionsShell, mountPromotions } from '/dashboard-promotions.js';
 import { loadUnpaidOrders } from '/dashboard-unpaid-orders-data.js';
@@ -15,10 +15,10 @@ import { renderUnpaidOrders, bindUnpaidOrders } from '/dashboard-unpaid-orders.j
 import { loadOutletFeatures, hasCommissionPilot } from '/dashboard-operations-data.js';
 import { loadCommissionReport } from '/dashboard-commissions-data.js';
 import { renderCommissionReport, bindCommissionReport, readCommissionReportFilters } from '/dashboard-commissions.js';
-import { createCommissionWorkbook, COMMISSION_XLSX_MIME } from '/dashboard-commission-workbook.js';
+import { createCommissionWorkbook } from '/dashboard-commission-workbook.js';
 import { loadStaffPerformance } from '/dashboard-staff-performance-data.js';
 import { renderStaffPerformance, bindStaffPerformance, readStaffPerformanceFilters } from '/dashboard-staff-performance.js';
-import { createStaffPerformanceWorkbook, STAFF_PERFORMANCE_XLSX_MIME } from '/dashboard-staff-performance-workbook.js';
+import { createStaffPerformanceWorkbook } from '/dashboard-staff-performance-workbook.js';
 import { createStaffPerformancePrintMarkup } from '/dashboard-staff-performance-print.js';
 import { config } from '/dashboard-config.js';
 import { loadOutlets, loadReport, requestScope, outletDisplayName } from '/dashboard-data.js';
@@ -26,11 +26,12 @@ import { identityGuard, validatePublicConfig, boundedFetch } from '/dashboard-se
 import { createAuthStorage, finishAuthLogout } from '/dashboard-auth-session.js';
 import { icon, escape as h } from '/dashboard-icons.js';
 import { renderAuth, bindAuth } from '/dashboard-auth.js';
-import { renderReport, bindReport, reportExportRows, readSalesFilters } from '/dashboard-reports.js';
+import { renderReport, bindReport, readSalesFilters } from '/dashboard-reports.js';
 import { loadOperations, renderOperations, bindOperations } from '/dashboard-operations.js?v=20261214.extra1';
 import { formatRange, mountDateRange } from '/dashboard-date-range.js';
 import { renderSubscriptionCard, billingReturnId } from '/dashboard-subscription.js?v=billing2';
-import { createReportWorkbook, REPORT_XLSX_MIME } from '/dashboard-report-workbook.js';
+import { createReportWorkbook, REPORT_XLSX_MIME } from '/dashboard-report-workbook.js?v=export1';
+import { createExtraWorkbook } from '/dashboard-extra-reports.js';
 import { createReportPrintMarkup } from '/dashboard-report-print.js';
 
 validatePublicConfig(config);
@@ -155,7 +156,7 @@ function shell(current,content) {
   const moduleName={inventory:'Persediaan',sales:'Penjualan',staff:'Karyawan',settings:'Pengaturan'}[module];
   const isReport=!operationRoutes.has(current)&&current!=='saved-orders';
   const moduleLink=(key,target,label)=>`<a href="#${target}" data-route="${target}" class="module-tab ${module===key?'active':''}" ${module===key?'aria-current="page"':''}>${label}</a>`;
-  return `<header class="topbar">${brand()}<button class="icon-btn menu-toggle" data-action="menu" aria-label="Buka menu navigasi" aria-expanded="false">${icon('menu')}</button><nav class="module-nav" aria-label="Modul bisnis">${moduleLink('sales','overview','Penjualan')}${moduleLink('inventory','inventory','Persediaan')}${moduleLink('staff','settings?tab=users','Karyawan')}${moduleLink('settings','settings','Pengaturan')}</nav><div class="top-actions"><button class="icon-btn" data-action="refresh" aria-label="Muat ulang data" ${state.loading?'disabled':''}>${icon('clock')}</button><button class="icon-btn search-button" data-action="search" aria-label="Cari menu">${icon('search')}</button><button class="top-profile" data-action="profile" aria-label="Akun dan keluar"><span class="avatar">${initials()}</span><span class="top-profile-copy"><strong>${h(outletDisplayName(outlet())||'Bisnis Anda')}</strong><small>Akun pemilik</small></span>${icon('down')}</button></div></header>${sidebar(current)}<div class="main-shell"><main class="dashboard-main" data-section="${staff?'staff':module}" id="main" tabindex="-1"><div class="mobile-outlet-context">${picker(true)}</div><div class="page-context"><span>${h(moduleName)}</span>${icon('chevron')}<strong>${h(title)}</strong></div><section class="page-heading"><div><h1>${h(title)}</h1><p>${h(description)}</p></div>${isReport&&current!=='attendance-report'?`<div class="page-heading-actions"><button class="btn btn-primary" data-action="export" ${!state.report||state.loading?'disabled':''}>${icon('download')} Ekspor laporan</button></div>`:current==='saved-orders'?'<span class="page-readonly">'+icon('lock')+' Pemantauan pesanan</span>':''}</section>${isReport?`<section class="period-toolbar" aria-label="Filter laporan"><div><span class="period-label">Periode laporan</span><button class="btn btn-secondary period-select" data-action="period" aria-haspopup="dialog">${icon('calendar')}<span>${h(formatRange(state.range))}</span>${icon('down')}</button></div><p>${current==='sales-analysis'?'Cakupan':'Outlet'}: <strong>${h(current==='sales-analysis'&&new URLSearchParams(location.hash.split('?')[1]).get('scope')==='all'?'Semua outlet saya':outletDisplayName(outlet()))}</strong></p></section>`:''}${subscriptionPanel(current)}<div id="page-content">${content}</div><footer class="page-footer"><span>© VORA POS · ${h(outletDisplayName(outlet()))}</span><span>Data tersinkron dari aplikasi kasir</span></footer></main></div>`;
+  return `<header class="topbar">${brand()}<button class="icon-btn menu-toggle" data-action="menu" aria-label="Buka menu navigasi" aria-expanded="false">${icon('menu')}</button><nav class="module-nav" aria-label="Modul bisnis">${moduleLink('sales','overview','Penjualan')}${moduleLink('inventory','inventory','Persediaan')}${moduleLink('staff','settings?tab=users','Karyawan')}${moduleLink('settings','settings','Pengaturan')}</nav><div class="top-actions"><button class="icon-btn" data-action="refresh" aria-label="Muat ulang data" ${state.loading?'disabled':''}>${icon('clock')}</button><button class="icon-btn search-button" data-action="search" aria-label="Cari menu">${icon('search')}</button><button class="top-profile" data-action="profile" aria-label="Akun dan keluar"><span class="avatar">${initials()}</span><span class="top-profile-copy"><strong>${h(outletDisplayName(outlet())||'Bisnis Anda')}</strong><small>Akun pemilik</small></span>${icon('down')}</button></div></header>${sidebar(current)}<div class="main-shell"><main class="dashboard-main" data-section="${staff?'staff':module}" id="main" tabindex="-1"><div class="mobile-outlet-context">${picker(true)}</div><div class="page-context"><span>${h(moduleName)}</span>${icon('chevron')}<strong>${h(title)}</strong></div><section class="page-heading"><div><h1>${h(title)}</h1><p>${h(description)}</p></div>${(isReport||current==='saved-orders')?`<div class="page-heading-actions"><button class="btn btn-primary" data-action="export" ${!(current==='saved-orders'?state.unpaid:state.report)||state.loading||state.error?'disabled':''}>${icon('download')} Ekspor Excel / PDF</button></div>`:''}</section>${isReport?`<section class="period-toolbar" aria-label="Filter laporan"><div><span class="period-label">Periode laporan</span><button class="btn btn-secondary period-select" data-action="period" aria-haspopup="dialog">${icon('calendar')}<span>${h(formatRange(state.range))}</span>${icon('down')}</button></div><p>${current==='sales-analysis'?'Cakupan':'Outlet'}: <strong>${h(current==='sales-analysis'&&new URLSearchParams(location.hash.split('?')[1]).get('scope')==='all'?'Semua outlet saya':outletDisplayName(outlet()))}</strong></p></section>`:''}${subscriptionPanel(current)}<div id="page-content">${content}</div><footer class="page-footer"><span>© VORA POS · ${h(outletDisplayName(outlet()))}</span><span>Data tersinkron dari aplikasi kasir</span></footer></main></div>`;
 }
 function loading(message='Memuat data outlet…') { return `<div class="loading-state" role="status"><span class="vora-spinner" aria-hidden="true"></span><strong>${h(message)}</strong><p>Mohon tunggu sebentar.</p></div>`; }
 function errorView(message) { return `<div class="card error-state" role="alert"><h2>Data belum tersedia</h2><p>${h(message)}</p><button class="btn btn-primary" data-action="refresh">Coba lagi</button><button class="btn btn-secondary" data-action="logout">Keluar akun</button></div>`; }
@@ -313,111 +314,111 @@ function printSnapshot(options) {
   } catch { clearPrintSnapshot();toast('PDF belum dapat disiapkan. Periksa data dan coba lagi.'); }
 }
 window.addEventListener('afterprint',clearPrintSnapshot);
-function exportReport() {
-  openReportExport(false);
+function exportReport(){openReportExport(false)}
+function exportShiftReport(report,selected,{shiftId,kind}={}){
+  if(route()!=='shift-report'||state.report!==report||outlet()!==selected||!['excel','pdf'].includes(kind))return;
+  openReportExport(false,{shiftId,kind});
 }
-function openReportExport(entirePeriod) {
-  if(!state.report||state.loading||state.error)return;
-  const current=route(),report=state.report,selected=outlet(),range={...state.range};
-  if(current==='shift-report')return exportShiftReport(report,selected);
-  if(current==='tax-report')return exportTaxReport(report,selected);
-  if(current==='commission-report')return exportCommissionReport(report,selected);
-  if(current==='staff-performance')return exportStaffPerformance(report,selected);
-  const sequence=renderSequence,validIdentity=identity.capture();
-  const salesFilters=current==='sales'?(entirePeriod?{}:readSalesFilters(document.querySelector('#page-content'))):undefined;
-  const scopeOptions={view:current,report,outlet:selected,range,...(salesFilters?{salesFilters}:{})};
-  const allSales='Excel dan PDF memuat seluruh catatan pada periode serta outlet terpilih, termasuk baris yang tidak terlihat pada halaman tabel. Pencarian tabel tidak membatasi ekspor ini.';
-  const scopeLabel=current==='sales-analysis'?report.scopeName:outletDisplayName(selected);
-  const scopeText=current==='sales-analysis'?'Excel dan PDF memuat periode terpilih, periode pembanding, dan rincian sesuai cakupan analisis.':salesFilters&&!entirePeriod?'Excel dan PDF memuat seluruh catatan yang cocok dengan filter penjualan, termasuk semua halaman.':allSales;
-  const switchScope=current==='sales'?`<button type="button" class="btn btn-secondary" id="switch-export-scope">${entirePeriod?'Kembali ke hasil filter':'Ekspor seluruh periode'}</button>`:'';
-  const el=modal({title:'Ekspor laporan',description:`${scopeLabel} · ${range.start} – ${range.end}`,content:'<p>'+scopeText+'</p>'+switchScope+'<p>Untuk PDF, pilih <strong>Simpan sebagai PDF</strong> pada dialog cetak browser.</p><p id="report-export-status" role="status">Menyiapkan file Excel…</p>',footer:'<button class="btn btn-secondary" id="export-print">Simpan PDF</button><span id="report-xlsx-download"></span>'});
-  const signal=modalCleanup.signal,valid=()=>!signal.aborted&&el.isConnected&&validIdentity()&&sequence===renderSequence&&state.report===report&&state.outletId===selected.id&&route()===current&&(current!=='sales-analysis'||report.all===(new URLSearchParams(location.hash.split('?')[1]).get('scope')==='all'))&&(current!=='refunds'||Boolean(report.refundEvents)===(new URLSearchParams(location.hash.split('?')[1]).get('tab')!=='struk'))&&state.range.start===range.start&&state.range.end===range.end&&!state.loading&&!state.error;
-  el.querySelector('#switch-export-scope')?.addEventListener('click',()=>{if(valid())openReportExport(!entirePeriod);},{signal});
-  el.querySelector('#export-print').addEventListener('click',()=>{if(!valid())return;closeModal();printSnapshot(scopeOptions);},{signal});
-  void createReportWorkbook({...scopeOptions,generatedAt:new Date().toISOString()}).then(bytes=>{
-    if(!valid())return;
-    const url=URL.createObjectURL(new Blob([bytes],{type:REPORT_XLSX_MIME}));let downloaded=false;
-    signal.addEventListener('abort',()=>{if(downloaded)setTimeout(()=>URL.revokeObjectURL(url),60000);else URL.revokeObjectURL(url);},{once:true});
-    const link=document.createElement('a');link.className='btn btn-primary';link.href=url;link.download=`VORA-${current}-${range.start}-${range.end}.xlsx`;link.textContent='Unduh Excel';
-    link.addEventListener('click',event=>{if(!valid()){event.preventDefault();return;}downloaded=true;el.querySelector('#report-export-status').textContent='Unduhan Excel dimulai.';},{signal});
-    el.querySelector('#report-xlsx-download').append(link);el.querySelector('#report-export-status').textContent='File Excel siap. Klik Unduh Excel untuk menyimpannya.';link.focus();
-  }).catch(()=>{if(valid())el.querySelector('#report-export-status').textContent='Excel belum dapat disiapkan. Tutup dialog dan coba lagi.';});
+function openReportExport(entirePeriod,{shiftId,kind}={}){
+  const view=route(),selected=outlet(),host=document.querySelector('#page-content'),range={...state.range};
+  const saved=view==='saved-orders',special=saved||view==='attendance-report';
+  const report=saved?state.unpaid:state.report;
+  if(!report||!selected||state.loading||state.error||!host)return;
+  const hash=location.hash,sequence=renderSequence,validIdentity=identity.capture();
+  const options={view,outlet:selected,range,report,generatedAt:new Date().toISOString()};
+  let workbook=createReportWorkbook;
+  let description='Seluruh catatan pada periode ini dari semua halaman. Pencarian di tabel tidak membatasi isi file.';
+  let scope=outletDisplayName(selected);
+  try{
+    if(view==='sales'){
+      options.salesFilters=entirePeriod?{}:readSalesFilters(host);
+      description=entirePeriod?'Seluruh penjualan pada periode ini, tanpa filter tabel.':'Semua halaman yang sesuai dengan filter dan pencarian penjualan saat ini.';
+    }else if(view==='sales-analysis'){
+      scope=report.scopeName;
+      description='Analisis sesuai cakupan yang dipilih, termasuk periode pembanding.';
+    }else if(view==='shift-report'){
+      options.filters={...readShiftReportFilters(host),...(shiftId?{shiftId}:{})};
+      options.model=buildShiftReportModel(report,options.filters);
+      if(!options.model.complete)throw new TypeError('Laporan shift belum lengkap. Muat ulang laporan.');
+      workbook=createShiftReportWorkbook;
+      description=(shiftId?'Shift terpilih':'Seluruh shift sesuai filter')+' beserta rincian pembayaran, transaksi, kas masuk dan keluar, serta refund.';
+    }else if(view==='tax-report'){
+      options.filters=readTaxReportFilters(host);workbook=createTaxReportWorkbook;
+      description='Seluruh transaksi sesuai pencarian, termasuk koreksi pajak dari refund.';
+    }else if(view==='staff-performance'){
+      options.model=report;options.filters=readStaffPerformanceFilters(host);workbook=createStaffPerformanceWorkbook;
+      description='Semua halaman ringkasan staf, layanan, produk dan komisi sesuai filter.';
+    }else if(view==='commission-report'){
+      if(report.date_from!==range.start||report.date_until!==range.end)throw new TypeError('Periode komisi berubah. Muat ulang laporan.');
+      options.filters=readCommissionReportFilters(host);
+      options.timeZone=host.querySelector('[data-commission-report]')?.dataset.timeZone;
+      workbook=createCommissionWorkbook;
+      description='Ringkasan dan rincian komisi seluruh karyawan yang sesuai pencarian.';
+    }else if(special){
+      options.filters=saved?Object.fromEntries([...host.querySelectorAll('[data-unpaid-filter]')].map(f=>[f.dataset.unpaidFilter,f.value])):
+        {staff:host.querySelector('[data-attendance-staff]').value,action:host.querySelector('[data-attendance-action]').value};
+      workbook=createExtraWorkbook;
+      description=saved?'Seluruh pesanan terbuka sesuai filter dan rincian produk. Sisa tagihan terpisah dari omzet.':'Seluruh catatan yang sesuai filter karyawan dan jenis absensi. Foto hanya bisa dilihat di dashboard.';
+    }
+  }catch{toast('Periksa filter dan muat ulang laporan sebelum mengunduh.');return}
+  const period=saved?[options.filters.dateFrom||'Awal catatan',options.filters.dateUntil||'Sekarang'].join(' – '):formatRange(range);
+  const title=shiftId?'Rincian shift':titles[view][0];
+  const toggle=view==='sales'?'<button type="button" id="switch-export-scope" class="vx-toggle">'+(entirePeriod?'Kembali ke hasil filter':'Ekspor seluruh periode')+'</button>':'';
+  const el=modal({title:'Ekspor laporan',description:scope+' · '+period,
+    content:'<section class="vx-download"><h3>'+h(title)+'</h3><p>'+h(description)+'</p>'+toggle+
+      '<div class="vx-formats"><button type="button" id="export-xlsx">'+icon('download')+'<span>Unduh Excel<small>XLSX · Data tabel</small></span></button>'+
+      '<button type="button" id="export-pdf">'+icon('document')+'<span>Unduh PDF<small>PDF · Siap cetak</small></span></button></div>'+
+      '<div class="vx-status" role="status" aria-live="polite">File dibuat langsung di perangkat ini.</div></section>',
+    footer:(special?'':'<button type="button" class="btn btn-secondary" id="export-print">Cetak</button>')+
+      '<button type="button" class="btn btn-primary" data-close-modal>Tutup</button>'});
+  el.classList.add('vx-dialog');
+  const signal=modalCleanup.signal;
+  const valid=()=>!signal.aborted&&el.isConnected&&validIdentity()&&sequence===renderSequence&&
+    (saved?state.unpaid:state.report)===report&&state.outletId===selected.id&&route()===view&&location.hash===hash&&
+    state.range.start===range.start&&state.range.end===range.end&&!state.loading&&!state.error&&
+    (view!=='sales-analysis'||report.all===(new URLSearchParams(hash.split('?')[1]).get('scope')==='all'))&&
+    (view!=='refunds'||Boolean(report.refundEvents)===(new URLSearchParams(hash.split('?')[1]).get('tab')!=='struk'));
+  const status=el.querySelector('.vx-status');
+  const filename='VORA-'+(shiftId?'rincian-shift':view)+'-'+(saved?(options.filters.dateFrom||'awal')+'-'+(options.filters.dateUntil||'terkini'):range.start+'-'+range.end);
+  el.querySelector('#switch-export-scope')?.addEventListener('click',()=>{if(valid())openReportExport(!entirePeriod)},{signal});
+  el.querySelector('#export-print')?.addEventListener('click',()=>{if(!valid())return;closeModal();printSnapshot(options)},{signal});
+  let busy=false;
+  async function download(format){
+    if(busy||!valid())return;
+    busy=true;
+    const pdf=format==='pdf',buttons=el.querySelectorAll('.vx-formats button,#export-print,#switch-export-scope');
+    buttons.forEach(b=>b.disabled=true);
+    status.classList.remove('vx-failed');status.textContent=pdf?'Menyiapkan PDF…':'Menyiapkan Excel…';
+    try{
+      const bytes=pdf?await (async()=>{
+        const [{pdfModel},{createPdf}]=await Promise.all([import('/dashboard-file-model.js'),import('/dashboard-pdf.js')]);
+        if(!valid())return;
+        return createPdf(pdfModel(options),{valid,progress:n=>{if(valid())status.textContent='Menyiapkan PDF · '+n+' halaman…'}});
+      })():await workbook(options);
+      if(!valid())return;
+      if(!bytes?.length)throw new Error('File kosong');
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(new Blob([bytes],{type:pdf?'application/pdf':REPORT_XLSX_MIME}));
+      link.download=filename+'.'+format;
+      link.textContent='Unduh lagi';
+      const timer=setTimeout(()=>{URL.revokeObjectURL(link.href);link.remove()},120000);
+      signal.addEventListener('abort',()=>{clearTimeout(timer);setTimeout(()=>URL.revokeObjectURL(link.href),60000)},{once:true});
+      link.addEventListener('click',e=>{if(!valid())e.preventDefault()},{signal});
+      status.replaceChildren(document.createTextNode((pdf?'PDF':'Excel')+' siap. Jika unduhan belum dimulai, pilih '),link);
+      link.click();
+    }catch(error){
+      if(!valid())return;
+      status.classList.add('vx-failed');
+      status.textContent=/50\.000|terlalu panjang|melebihi batas|lebih pendek|lebih spesifik/i.test(error?.message||'')?
+        'Laporan terlalu besar. Pilih periode lebih pendek atau persempit filter dan coba lagi.':
+        !navigator.onLine?'Sambungkan internet untuk memuat fitur ekspor, lalu coba lagi.':
+        'File belum bisa dibuat. Periksa filter dan muat ulang laporan, lalu coba lagi.';
+    }finally{busy=false;if(valid())buttons.forEach(b=>b.disabled=false)}
+  }
+  for(const format of ['xlsx','pdf'])el.querySelector('#export-'+format).addEventListener('click',()=>download(format),{signal});
+  if(kind)void download(kind==='excel'?'xlsx':'pdf');
 }
-function exportCommissionReport(report,selected) {
-  const current='commission-report',range={...state.range};
-  const host=document.querySelector('#page-content'),filters=readCommissionReportFilters(host),surface=host?.querySelector('[data-commission-report]');
-  const options={outlet:selected,filters,generatedAt:new Date().toISOString(),timeZone:surface?.dataset.timeZone};
-  const sequence=renderSequence,validIdentity=identity.capture();
-  const el=modal({title:'Ekspor komisi karyawan',description:`${outletDisplayName(selected)} · ${report.date_from} – ${report.date_until}`,content:`<p>Excel berisi ringkasan lima kolom dan seluruh rincian komisi, sesuai periode dan pencarian saat ini.</p><p>Filter: <strong>${h(filters.search||'Semua karyawan dan cabang')}</strong></p><p id="commission-export-status" role="status">Menyiapkan file Excel…</p>`,footer:'<button class="btn btn-secondary" id="export-print">Cetak / PDF</button><span id="commission-xlsx-download"></span>'});
-  const signal=modalCleanup.signal,valid=()=>!signal.aborted&&el.isConnected&&validIdentity()&&sequence===renderSequence&&state.report===report&&state.outletId===selected.id&&route()===current&&state.range.start===range.start&&state.range.end===range.end&&!state.loading&&!state.error;
-  el.querySelector('#export-print').addEventListener('click',()=>{if(!valid())return;closeModal();printSnapshot({view:'commission-report',report,...options});},{signal});
-  void createCommissionWorkbook({report,...options}).then(bytes=>{
-    if(!valid())return;
-    const url=URL.createObjectURL(new Blob([bytes],{type:COMMISSION_XLSX_MIME}));let downloaded=false;
-    signal.addEventListener('abort',()=>{if(downloaded)setTimeout(()=>URL.revokeObjectURL(url),60000);else URL.revokeObjectURL(url);},{once:true});
-    const link=document.createElement('a');link.className='btn btn-primary';link.href=url;link.download=`VORA-Komisi-Karyawan-${report.date_from}-${report.date_until}.xlsx`;link.textContent='Unduh Excel';
-    link.addEventListener('click',event=>{if(!valid()){event.preventDefault();return;}downloaded=true;el.querySelector('#commission-export-status').textContent='Unduhan Excel dimulai. File mengikuti periode dan filter terpilih.';},{signal});
-    el.querySelector('#commission-xlsx-download').append(link);el.querySelector('#commission-export-status').textContent='File Excel siap. Klik Unduh Excel untuk menyimpannya.';link.focus();
-  }).catch(error=>{if(valid())el.querySelector('#commission-export-status').textContent=error instanceof TypeError?error.message:'Excel belum dapat disiapkan. Tutup dialog dan coba lagi.';});
-}
-function exportStaffPerformance(model,selected) {
-  const current='staff-performance',range={...state.range};
-  const host=document.querySelector('#page-content'),filters=readStaffPerformanceFilters(host);
-  const options={model,filters,outlet:selected,generatedAt:new Date().toISOString()};
-  const sequence=renderSequence,validIdentity=identity.capture();
-  const el=modal({title:'Ekspor kinerja staf',description:`${outletDisplayName(selected)} · ${range.start} – ${range.end}`,content:'<p>Excel dan PDF memuat ringkasan staf, layanan/produk, dan catatan komisi sesuai periode serta filter staf yang dipilih.</p><p>Penjualan mengikuti nilai item pada struk. Status data komisi dan layanan bersama ikut dicantumkan dalam laporan.</p><p id="staff-export-status" role="status">Menyiapkan file Excel…</p>',footer:'<button class="btn btn-secondary" id="export-print">Cetak / PDF</button><span id="staff-xlsx-download"></span>'});
-  const signal=modalCleanup.signal,valid=()=>!signal.aborted&&el.isConnected&&validIdentity()&&sequence===renderSequence&&state.report===model&&state.outletId===selected.id&&route()===current&&state.range.start===range.start&&state.range.end===range.end&&!state.loading&&!state.error;
-  el.querySelector('#export-print').addEventListener('click',()=>{if(!valid())return;closeModal();printSnapshot({view:current,...options});},{signal});
-  void createStaffPerformanceWorkbook(options).then(bytes=>{
-    if(!valid())return;
-    const url=URL.createObjectURL(new Blob([bytes],{type:STAFF_PERFORMANCE_XLSX_MIME}));let downloaded=false;
-    signal.addEventListener('abort',()=>{if(downloaded)setTimeout(()=>URL.revokeObjectURL(url),60000);else URL.revokeObjectURL(url);},{once:true});
-    const link=document.createElement('a');link.className='btn btn-primary';link.href=url;link.download=`VORA-Kinerja-Staf-${range.start}-${range.end}.xlsx`;link.textContent='Unduh Excel';
-    link.addEventListener('click',event=>{if(!valid()){event.preventDefault();return;}downloaded=true;el.querySelector('#staff-export-status').textContent='Unduhan Excel dimulai.';},{signal});
-    el.querySelector('#staff-xlsx-download').append(link);el.querySelector('#staff-export-status').textContent='File Excel siap. Klik Unduh Excel untuk menyimpannya.';link.focus();
-  }).catch(error=>{if(valid())el.querySelector('#staff-export-status').textContent=error instanceof TypeError?error.message:'Excel belum dapat disiapkan. Tutup dialog dan coba lagi.';});
-}
-function exportShiftReport(report,selected,{shiftId,kind}={}) {
-  if(route()!=='shift-report'||!report||state.report!==report||state.loading||state.error||!selected)return;
-  if(kind!==undefined&&!['excel','pdf'].includes(kind))return;
-  const range={...state.range},host=document.querySelector('#page-content');
-  const filters={...readShiftReportFilters(host),...(shiftId?{shiftId}:{})};
-  let model;
-  try{model=buildShiftReportModel(report,filters);}
-  catch{toast('Laporan tutup kasir belum dapat diekspor. Muat ulang data lalu coba lagi.');return;}
-  const options={model,outlet:selected,range,generatedAt:new Date().toISOString()};
-  const sequence=renderSequence,validIdentity=identity.capture();
-  const contextValid=()=>validIdentity()&&sequence===renderSequence&&state.report===report&&state.outletId===selected.id&&route()==='shift-report'&&state.range.start===range.start&&state.range.end===range.end&&!state.loading&&!state.error;
-  if(kind==='pdf'){if(contextValid()){closeModal();printSnapshot({view:'shift-report',...options});}return;}
-  const el=modal({title:shiftId?'Ekspor rincian shift':'Ekspor laporan tutup kasir',description:`${outletDisplayName(selected)} · ${formatRange(range)}`,content:'<p>Excel dan PDF memuat seluruh shift sesuai filter, rincian pembayaran, transaksi, kas masuk/keluar, refund, dan catatan penutupan.</p><p>Angka kas aktual dan selisih mengikuti catatan penutupan. Transaksi lama yang belum dapat dipastikan shiftnya ditandai untuk diperiksa.</p><p id="shift-export-status" role="status">Menyiapkan file Excel…</p>',footer:'<button class="btn btn-secondary" id="export-print">Cetak / PDF</button><span id="shift-xlsx-download"></span>'});
-  const signal=modalCleanup.signal,valid=()=>!signal.aborted&&el.isConnected&&contextValid();
-  el.querySelector('#export-print').addEventListener('click',()=>{if(valid()){closeModal();printSnapshot({view:'shift-report',...options});}},{signal});
-  void createShiftReportWorkbook(options).then(bytes=>{
-    if(!valid())return;
-    const url=URL.createObjectURL(new Blob([bytes],{type:SHIFT_REPORT_XLSX_MIME}));let downloaded=false;
-    signal.addEventListener('abort',()=>{if(downloaded)setTimeout(()=>URL.revokeObjectURL(url),60000);else URL.revokeObjectURL(url);},{once:true});
-    const link=document.createElement('a');link.className='btn btn-primary';link.href=url;link.download=`VORA-Tutup-Kasir-${range.start}-${range.end}${shiftId?'-Per-Shift':''}.xlsx`;link.textContent='Unduh Excel';
-    link.addEventListener('click',event=>{if(!valid()){event.preventDefault();return;}downloaded=true;el.querySelector('#shift-export-status').textContent='Unduhan Excel dimulai. Seluruh rincian sesuai filter disertakan.';},{signal});
-    el.querySelector('#shift-xlsx-download').append(link);el.querySelector('#shift-export-status').textContent='File Excel siap. Klik Unduh Excel untuk menyimpannya.';link.focus();
-  }).catch(()=>{if(valid())el.querySelector('#shift-export-status').textContent='Excel belum dapat disiapkan. Tutup dialog dan muat ulang laporan sebelum mencoba lagi.';});
-}
-function exportTaxReport(report,selected) {
-  const current='tax-report',range={...state.range};
-  const host=document.querySelector('#page-content'),filters=readTaxReportFilters(host);
-  const options={report,range,filters,outlet:selected,generatedAt:new Date().toISOString()};
-  const sequence=renderSequence,validIdentity=identity.capture();
-  const el=modal({title:'Ekspor laporan pajak',description:`${outletDisplayName(selected)} · ${formatRange(range)}`,content:'<p>Excel dan PDF memuat seluruh rincian pajak sesuai periode dan pencarian yang dipilih.</p><p>Pajak mengikuti nilai yang tercatat saat pembayaran dan koreksi refund, bukan tarif pengaturan saat ini. Nilai yang belum tersedia ditampilkan sebagai —.</p><p id="tax-export-status" role="status">Menyiapkan file Excel…</p>',footer:'<button class="btn btn-secondary" id="export-print">Cetak / PDF</button><span id="tax-xlsx-download"></span>'});
-  const signal=modalCleanup.signal,valid=()=>!signal.aborted&&el.isConnected&&validIdentity()&&sequence===renderSequence&&state.report===report&&state.outletId===selected.id&&route()===current&&state.range.start===range.start&&state.range.end===range.end&&!state.loading&&!state.error;
-  el.querySelector('#export-print').addEventListener('click',()=>{if(!valid())return;closeModal();printSnapshot({view:current,...options});},{signal});
-  void createTaxReportWorkbook(options).then(bytes=>{
-    if(!valid())return;
-    const url=URL.createObjectURL(new Blob([bytes],{type:TAX_REPORT_XLSX_MIME}));let downloaded=false;
-    signal.addEventListener('abort',()=>{if(downloaded)setTimeout(()=>URL.revokeObjectURL(url),60000);else URL.revokeObjectURL(url);},{once:true});
-    const link=document.createElement('a');link.className='btn btn-primary';link.href=url;link.download=`VORA-Pajak-${range.start}-${range.end}.xlsx`;link.textContent='Unduh Excel';
-    link.addEventListener('click',event=>{if(!valid()){event.preventDefault();return;}downloaded=true;el.querySelector('#tax-export-status').textContent='Unduhan Excel dimulai.';},{signal});
-    el.querySelector('#tax-xlsx-download').append(link);el.querySelector('#tax-export-status').textContent='File Excel siap. Klik Unduh Excel untuk menyimpannya.';link.focus();
-  }).catch(error=>{if(valid())el.querySelector('#tax-export-status').textContent=error instanceof TypeError?error.message:'Excel belum dapat disiapkan. Tutup dialog dan coba lagi.';});
-}
+
 function periodDialog() {
   const el=modal({title:'Periode laporan',description:'Pilih tanggal awal dan akhir. Maksimal 93 hari, mengikuti tanggal bisnis pada transaksi.',content:'<div data-range-picker></div>',footer:'<div class="range-summary" data-range-summary aria-live="polite"></div><div class="range-footer-actions"><button class="btn btn-secondary" data-close-modal>Batal</button><button class="btn btn-primary" type="button" data-range-apply>Terapkan</button></div>'});
   el.classList.add('date-range-panel');

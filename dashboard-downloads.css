@@ -1,0 +1,23 @@
+/* Only horizontal overscroll stays inside wide tables. Vertical scrolling belongs to the page. */
+@media screen {
+  .dashboard-main .r-table-wrap,.dashboard-main .up-table-wrap {
+    overscroll-behavior-x: contain;
+    overscroll-behavior-y: auto;
+    scroll-margin-top: calc(var(--header-height, 80px) + 12px);
+  }
+}
+#modal-root .vx-dialog{width:min(520px,100%);color:#193b30}
+.vx-dialog .vx-download h3{font-size:16px;line-height:1.4;margin:0 0 6px}
+.vx-dialog .vx-download p{color:#526b61;font-size:14px;line-height:1.55;margin:0}
+.vx-dialog .vx-toggle,.vx-status a{background:transparent;border:0;color:#006649;font:inherit;font-weight:700;font-size:13px;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.vx-dialog .vx-toggle{margin-top:10px}
+.vx-formats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:22px 0 14px}
+.vx-formats button{font:inherit;display:flex;gap:12px;align-items:center;text-align:left;min-height:84px;padding:14px 16px;border-radius:12px;color:#09573f;background:#f5fbf8;border:1px solid #b3d7c9;font-weight:700;font-size:15px;cursor:pointer}
+.vx-formats button:last-child{color:#8c3426;background:#fff9f6;border-color:#ead0c8}
+.vx-formats button .icon{width:22px;height:22px;flex:none}
+.vx-formats small{font-size:12px;font-weight:500;color:#51655e;display:block;line-height:1.4;margin-top:4px}
+.vx-formats button:hover,.vx-formats button:focus-visible{border-color:currentColor;box-shadow:0 2px 6px #143c2512}
+.vx-status{color:#526b61;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.vx-status.vx-failed{color:#95281b}
+#modal-root .vx-dialog .modal-footer{display:flex;justify-content:flex-end;gap:10px}
+@media(max-width:510px){.vx-formats{grid-template-columns:1fr;gap:10px;margin:16px 0}.vx-formats button{padding:12px 14px;min-height:66px}}

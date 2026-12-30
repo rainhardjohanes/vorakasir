@@ -30,7 +30,7 @@ import { renderReport, bindReport, readSalesFilters } from '/dashboard-reports.j
 import { loadOperations, renderOperations, bindOperations } from '/dashboard-operations.js?v=20261214.extra1';
 import { formatRange, mountDateRange } from '/dashboard-date-range.js';
 import { renderSubscriptionCard, billingReturnId } from '/dashboard-subscription.js?v=billing2';
-import { createReportWorkbook, REPORT_XLSX_MIME } from '/dashboard-report-workbook.js?v=export1';
+import { createReportWorkbook, reportWorkbookModel, REPORT_XLSX_MIME } from '/dashboard-report-workbook.js?v=salespdf1';
 import { createExtraWorkbook } from '/dashboard-extra-reports.js';
 import { createReportPrintMarkup } from '/dashboard-report-print.js';
 
@@ -381,10 +381,15 @@ function openReportExport(entirePeriod,{shiftId,kind}={}){
   const period=saved?[options.filters.dateFrom||'Awal catatan',options.filters.dateUntil||'Sekarang'].join(' – '):formatRange(range);
   const title=shiftId?'Rincian shift':titles[view][0];
   const toggle=view==='sales'?'<button type="button" id="switch-export-scope" class="vx-toggle">'+(entirePeriod?'Kembali ke hasil filter':'Ekspor seluruh periode')+'</button>':'';
-  const el=modal({title:'Ekspor laporan',description:scope+' · '+period,
-    content:'<section class="vx-download"><h3>'+h(title)+'</h3><p>'+h(description)+'</p>'+toggle+
+  const formats=view==='sales'?
+      '<div class="vx-formats vx-sales">'+
+      '<button type="button" id="export-pdf-daily">'+icon('document')+'<span>PDF rekap harian<small>Jumlah struk, pembayaran, refund dan penerimaan per hari</small></span>'+icon('download')+'</button>'+
+      '<button type="button" id="export-pdf">'+icon('document')+'<span>PDF laporan detail<small>Setiap struk beserta produk, staf dan rincian pembayaran</small></span>'+icon('download')+'</button>'+
+      '<button type="button" id="export-xlsx">'+icon('download')+'<span>Unduh Excel<small>Semua kolom transaksi dan rincian item dalam XLSX</small></span></button></div>':
       '<div class="vx-formats"><button type="button" id="export-xlsx">'+icon('download')+'<span>Unduh Excel<small>XLSX · Data tabel</small></span></button>'+
-      '<button type="button" id="export-pdf">'+icon('document')+'<span>Unduh PDF<small>PDF · Siap cetak</small></span></button></div>'+
+      '<button type="button" id="export-pdf">'+icon('document')+'<span>Unduh PDF<small>PDF · Siap cetak</small></span></button></div>';
+  const el=modal({title:'Ekspor laporan',description:scope+' · '+period,
+    content:'<section class="vx-download"><h3>'+h(title)+'</h3><p>'+h(description)+'</p>'+toggle+formats+
       '<div class="vx-status" role="status" aria-live="polite">File dibuat langsung di perangkat ini.</div></section>',
     footer:(special?'':'<button type="button" class="btn btn-secondary" id="export-print">Cetak</button>')+
       '<button type="button" class="btn btn-primary" data-close-modal>Tutup</button>'});
@@ -396,18 +401,25 @@ function openReportExport(entirePeriod,{shiftId,kind}={}){
     (view!=='sales-analysis'||report.all===(new URLSearchParams(hash.split('?')[1]).get('scope')==='all'))&&
     (view!=='refunds'||Boolean(report.refundEvents)===(new URLSearchParams(hash.split('?')[1]).get('tab')!=='struk'));
   const status=el.querySelector('.vx-status');
-  const filename='VORA-'+(shiftId?'rincian-shift':view)+'-'+(saved?(options.filters.dateFrom||'awal')+'-'+(options.filters.dateUntil||'terkini'):range.start+'-'+range.end);
+  const dates=saved?(options.filters.dateFrom||'awal')+'-'+(options.filters.dateUntil||'terkini'):range.start+'-'+range.end;
+  const filename='VORA-'+(shiftId?'rincian-shift':view)+'-';
   el.querySelector('#switch-export-scope')?.addEventListener('click',()=>{if(valid())openReportExport(!entirePeriod)},{signal});
   el.querySelector('#export-print')?.addEventListener('click',()=>{if(!valid())return;closeModal();printSnapshot(options)},{signal});
   let busy=false;
-  async function download(format){
+  async function download(format,variant='detail'){
     if(busy||!valid())return;
     busy=true;
     const pdf=format==='pdf',buttons=el.querySelectorAll('.vx-formats button,#export-print,#switch-export-scope');
+    const salesPdf=pdf&&view==='sales',daily=variant==='daily';
     buttons.forEach(b=>b.disabled=true);
     status.classList.remove('vx-failed');status.textContent=pdf?'Menyiapkan PDF…':'Menyiapkan Excel…';
     try{
       const bytes=pdf?await (async()=>{
+        if(salesPdf){
+          const build=daily?(await import('/dashboard-sales-daily.js')).createDailyPdf:(await import('/dashboard-sales-detail.js')).createDetailPdf;
+          if(!valid())return;
+          return build(reportWorkbookModel(options),{valid,progress:n=>{if(valid())status.textContent='Menyiapkan PDF · '+n+' halaman…'}});
+        }
         const [{pdfModel},{createPdf}]=await Promise.all([import('/dashboard-file-model.js'),import('/dashboard-pdf.js')]);
         if(!valid())return;
         return createPdf(pdfModel(options),{valid,progress:n=>{if(valid())status.textContent='Menyiapkan PDF · '+n+' halaman…'}});
@@ -416,7 +428,7 @@ function openReportExport(entirePeriod,{shiftId,kind}={}){
       if(!bytes?.length)throw new Error('File kosong');
       const link=document.createElement('a');
       link.href=URL.createObjectURL(new Blob([bytes],{type:pdf?'application/pdf':REPORT_XLSX_MIME}));
-      link.download=filename+'.'+format;
+      link.download=filename+(salesPdf?(daily?'rekap-harian-':'detail-'):'')+dates+'.'+format;
       link.textContent='Unduh lagi';
       const timer=setTimeout(()=>{URL.revokeObjectURL(link.href);link.remove()},120000);
       signal.addEventListener('abort',()=>{clearTimeout(timer);setTimeout(()=>URL.revokeObjectURL(link.href),60000)},{once:true});
@@ -430,6 +442,7 @@ function openReportExport(entirePeriod,{shiftId,kind}={}){
     }finally{busy=false;if(valid())buttons.forEach(b=>b.disabled=false)}
   }
   for(const format of ['xlsx','pdf'])el.querySelector('#export-'+format).addEventListener('click',()=>download(format),{signal});
+  el.querySelector('#export-pdf-daily')?.addEventListener('click',()=>download('pdf','daily'),{signal});
   if(kind)void download(kind==='excel'?'xlsx':'pdf');
 }
 

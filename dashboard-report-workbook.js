@@ -73,7 +73,8 @@ function receiptItemDetails(view, report) {
         details.channel.type || null, onlinePlatformLabel(details.channel) || null, details.channel.reference || null].map(scalar));
     }
   }
-  return { headers: [...itemHeaders], rows, moneyColumns: itemHeaders.map(header => itemMoneyHeaders.has(header)), notes: [
+  // Keep the join stable for imported receipts that share a display number, even when a sale has no lines.
+  return { saleIds: sales.map(sale=>scalar(sale.id)), headers: [...itemHeaders], rows, moneyColumns: itemHeaders.map(header => itemMoneyHeaders.has(header)), notes: [
     'Setiap baris mengikuti urutan item pada struk tersimpan. Produk yang sama dengan harga, staf atau catatan berbeda tetap terpisah.',
     'Harga item sudah termasuk ekstra. Nilai item bukan penerimaan bersih; diskon nota, pajak, layanan dan refund tetap mengikuti laporan utama.',
     'Penyesuaian pembayaran bukan produk atau layanan. Pokok pembayaran dan nilai order adalah referensi, bukan tambahan penerimaan.',

@@ -14,6 +14,12 @@
 .vx-formats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:22px 0 14px}
 .vx-formats button{font:inherit;display:flex;gap:12px;align-items:center;text-align:left;min-height:84px;padding:14px 16px;border-radius:12px;color:#09573f;background:#f5fbf8;border:1px solid #b3d7c9;font-weight:700;font-size:15px;cursor:pointer}
 .vx-formats button:last-child{color:#8c3426;background:#fff9f6;border-color:#ead0c8}
+.vx-formats.vx-sales{grid-template-columns:minmax(0,1fr);gap:10px;margin:18px 0 12px}
+.vx-sales button,.vx-sales button:last-child{padding:12px 14px;min-height:68px;color:#134b3a;border-color:#cadcd3;background:#fff}
+.vx-sales button:first-child{background:#edf9f3;border-color:#8bbfa9;color:#00583e}
+.vx-sales button>span{flex:1;min-width:0;line-height:1.3}
+.vx-sales button .icon:last-child{width:18px;height:18px}
+.vx-sales button:hover,.vx-sales button:focus-visible{background:#f1faf6;border-color:#166c50}
 .vx-formats button .icon{width:22px;height:22px;flex:none}
 .vx-formats small{font-size:12px;font-weight:500;color:#51655e;display:block;line-height:1.4;margin-top:4px}
 .vx-formats button:hover,.vx-formats button:focus-visible{border-color:currentColor;box-shadow:0 2px 6px #143c2512}

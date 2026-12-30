@@ -381,7 +381,18 @@ function openReportExport(entirePeriod,{shiftId,kind}={}){
   const period=saved?[options.filters.dateFrom||'Awal catatan',options.filters.dateUntil||'Sekarang'].join(' – '):formatRange(range);
   const title=shiftId?'Rincian shift':titles[view][0];
   const toggle=view==='sales'?'<button type="button" id="switch-export-scope" class="vx-toggle">'+(entirePeriod?'Kembali ke hasil filter':'Ekspor seluruh periode')+'</button>':'';
-  const formats=view==='sales'?
+  const choices=!shiftId&&({
+    'commission-report':['per karyawan','Komisi, pengurang refund dan hasil akhir tiap karyawan','Rekap dan catatan per struk, produk serta tarif komisi'],
+    'product-report':['per kategori','Penjualan neto, HPP dan laba kotor setiap kategori','Semua produk, satuan, refund, HPP dan margin'],
+    'staff-performance':['kinerja staf','Layanan, penjualan dan komisi per staf atau tim','Rekap, rincian layanan dan catatan komisi'],
+    'shift-report':['per shift','Ringkasan kas, selisih dan metode pembayaran tiap shift','Termasuk struk, item, arus kas, refund dan VOID']
+  })[view];
+  const formats=choices?
+      '<div class="vx-formats vx-sales">'+
+      '<button type="button" id="export-pdf-summary">'+icon('document')+'<span>PDF rekap '+h(choices[0])+'<small>'+h(choices[1])+'</small></span>'+icon('download')+'</button>'+
+      '<button type="button" id="export-pdf">'+icon('document')+'<span>PDF laporan detail<small>'+h(choices[2])+'</small></span>'+icon('download')+'</button>'+
+      '<button type="button" id="export-xlsx">'+icon('download')+'<span>Unduh Excel<small>Seluruh kolom dan referensi dalam XLSX</small></span></button></div>':
+    view==='sales'?
       '<div class="vx-formats vx-sales">'+
       '<button type="button" id="export-pdf-daily">'+icon('document')+'<span>PDF rekap harian<small>Jumlah struk, pembayaran, refund dan penerimaan per hari</small></span>'+icon('download')+'</button>'+
       '<button type="button" id="export-pdf">'+icon('document')+'<span>PDF laporan detail<small>Setiap struk beserta produk, staf dan rincian pembayaran</small></span>'+icon('download')+'</button>'+
@@ -420,15 +431,16 @@ function openReportExport(entirePeriod,{shiftId,kind}={}){
           if(!valid())return;
           return build(reportWorkbookModel(options),{valid,progress:n=>{if(valid())status.textContent='Menyiapkan PDF · '+n+' halaman…'}});
         }
-        const [{pdfModel},{createPdf}]=await Promise.all([import('/dashboard-file-model.js'),import('/dashboard-pdf.js')]);
+        const {createCompactPdf}=await import('/dashboard-pdf-compact.js');
         if(!valid())return;
-        return createPdf(pdfModel(options),{valid,progress:n=>{if(valid())status.textContent='Menyiapkan PDF · '+n+' halaman…'}});
+        return createCompactPdf(options,{summary:variant==='summary',valid,progress:n=>{if(valid())status.textContent='Menyiapkan PDF · '+n+' halaman…'}});
       })():await workbook(options);
       if(!valid())return;
       if(!bytes?.length)throw new Error('File kosong');
       const link=document.createElement('a');
       link.href=URL.createObjectURL(new Blob([bytes],{type:pdf?'application/pdf':REPORT_XLSX_MIME}));
-      link.download=filename+(salesPdf?(daily?'rekap-harian-':'detail-'):'')+dates+'.'+format;
+      const prefix=salesPdf?(daily?'rekap-harian-':'detail-'):pdf&&choices?(variant==='summary'?'rekap-':'detail-'):'';
+      link.download=filename+prefix+dates+'.'+format;
       link.textContent='Unduh lagi';
       const timer=setTimeout(()=>{URL.revokeObjectURL(link.href);link.remove()},120000);
       signal.addEventListener('abort',()=>{clearTimeout(timer);setTimeout(()=>URL.revokeObjectURL(link.href),60000)},{once:true});
@@ -443,6 +455,7 @@ function openReportExport(entirePeriod,{shiftId,kind}={}){
   }
   for(const format of ['xlsx','pdf'])el.querySelector('#export-'+format).addEventListener('click',()=>download(format),{signal});
   el.querySelector('#export-pdf-daily')?.addEventListener('click',()=>download('pdf','daily'),{signal});
+  el.querySelector('#export-pdf-summary')?.addEventListener('click',()=>download('pdf','summary'),{signal});
   if(kind)void download(kind==='excel'?'xlsx':'pdf');
 }
 

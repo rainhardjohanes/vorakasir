@@ -9,14 +9,15 @@ const actions = {
 };
 const other = { label: 'Status tidak diketahui', tone: 'amber' };
 
-function photoCell(row) {
+function photoCell(row, remote) {
   if (!row.photo_url) return '<span class="attendance-photo-note">Tanpa foto</span>';
+  if (remote) return `<button type="button" class="attendance-photo-button" aria-label="Lihat foto absensi ${h(row.staff_name || 'karyawan')}" data-attendance-photo="${h(row.id)}"><span>Lihat foto</span></button>`;
   return `<button type="button" class="attendance-photo-button" data-attendance-photo="${h(row.id)}" disabled>
     <span>Memuat foto…</span>
   </button>`;
 }
 
-function reportResults(rows, page, timeZone) {
+function reportResults(rows, page, timeZone, remote) {
   const date = new Intl.DateTimeFormat('id-ID', { timeZone, day: 'numeric', month: 'short', year: 'numeric' });
   const time = new Intl.DateTimeFormat('id-ID', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' });
   const counts = rows.reduce((total, row) => {
@@ -26,15 +27,18 @@ function reportResults(rows, page, timeZone) {
   }, { in: 0, out: 0 });
   const countsByAction = [['Total catatan', rows.length], ['Masuk', counts.in], ['Pulang', counts.out]];
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  page = Math.min(page, pages - 1);
   const first = page * PAGE_SIZE;
-  const cells = rows.slice(first, first + PAGE_SIZE).map(row => {
+  const detail = !remote || remote.section === 'detail';
+  const cells = !detail ? '' : rows.slice(first, first + PAGE_SIZE).map(row => {
     const action = Object.hasOwn(actions, row.action_type) ? actions[row.action_type] : other;
     const timestamp = Date.parse(row.created_at);
-    return `<tr><td><strong>${h(row.staff_name || 'Nama belum tercatat')}</strong></td><td>${h(date.format(timestamp))}<small>${h(time.format(timestamp))}</small></td><td><span class="r-badge ${action.tone}">${action.label}</span></td><td>${photoCell(row)}</td></tr>`;
+    return `<tr><td><strong>${h(row.staff_name || 'Nama belum tercatat')}</strong></td><td>${h(date.format(timestamp))}<small>${h(time.format(timestamp))}</small></td><td><span class="r-badge ${action.tone}">${action.label}</span></td><td>${photoCell(row, remote)}</td></tr>`;
   }).join('');
   return `
     <div class="r-summary">${countsByAction.map(([label, count]) => `<div><small>${label}</small><strong>${number.format(count)}</strong></div>`).join('')}</div>
-    <div class="r-table-wrap" tabindex="0" role="region" aria-label="Tabel catatan absensi">
+    ${remote ? remote.switcher(detail, rows.length) : ''}
+    ${detail ? `<div class="r-table-wrap" tabindex="0" role="region" aria-label="Tabel catatan absensi">
       <table>
         <thead><tr><th scope="col">Nama karyawan</th><th scope="col">Tanggal dan jam</th><th scope="col">Absensi</th><th scope="col">Foto</th></tr></thead>
         <tbody>${cells || '<tr><td colspan="4"><div class="r-empty">Tidak ada catatan absensi untuk periode dan filter ini.</div></td></tr>'}</tbody>
@@ -47,10 +51,15 @@ function reportResults(rows, page, timeZone) {
         <span>${number.format(page + 1)} / ${number.format(pages)}</span>
         <button type="button" data-attendance-page="${page + 1}" aria-label="Halaman berikutnya" ${page + 1 >= pages ? 'disabled' : ''}>›</button>
       </div>` : ''}
-    </div>`;
+    </div>` : ''}`;
 }
 
-export function renderAttendanceReport(report) {
+function attendanceRows(report, filters) {
+  return report.rows.filter(row => (!filters.staff || row.staff_name === filters.staff)
+    && (!filters.action || row.action_type === filters.action));
+}
+
+export function renderAttendanceReport(report, { filters = {}, remote } = {}) {
   const names = [...new Set(report.rows.map(row => row.staff_name).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id'));
   return `<div class="reports-surface">
     <section class="r-card" data-attendance-report>
@@ -58,17 +67,53 @@ export function renderAttendanceReport(report) {
       <div class="r-toolbar r-sales-toolbar">
         <label class="r-filter">Karyawan<select data-attendance-staff>
           <option value="">Semua karyawan</option>
-          ${names.map(name => `<option value="${h(name)}">${h(name)}</option>`).join('')}
+          ${names.map(name => `<option value="${h(name)}" ${name === filters.staff ? 'selected' : ''}>${h(name)}</option>`).join('')}
         </select></label>
         <label class="r-filter">Jenis absensi<select data-attendance-action>
           <option value="">Semua jenis</option>
-          <option value="IN">Masuk</option>
-          <option value="OUT">Pulang</option>
+          <option value="IN" ${filters.action === 'IN' ? 'selected' : ''}>Masuk</option>
+          <option value="OUT" ${filters.action === 'OUT' ? 'selected' : ''}>Pulang</option>
         </select></label>
       </div>
-      <div data-attendance-results>${reportResults(report.rows, 0, report.timeZone)}</div>
+      <div data-attendance-results>${reportResults(attendanceRows(report, filters), remote?.page || 0, report.timeZone, remote)}</div>
     </section>
   </div>`;
+}
+
+// Storage downloads are opt-in. Only a selected row can return its photo reference.
+export function attendancePhotoModal(report, filters, id) {
+  const row = attendanceRows(report, filters).find(item => String(item.id) === id);
+  if (!row?.photo_url || row.outlet_id !== report.outletId) throw new TypeError('Foto tidak tersedia.');
+  const action = Object.hasOwn(actions, row.action_type) ? actions[row.action_type] : other;
+  const when = new Intl.DateTimeFormat('id-ID', {
+    timeZone: report.timeZone, dateStyle: 'medium', timeStyle: 'short',
+  }).format(new Date(row.created_at));
+  return {
+    title: 'Foto absensi',
+    description: `${row.staff_name || 'Nama belum tercatat'} · ${action.label} · ${when}`,
+    content: `<div data-attendance-photo-preview data-reference="${h(row.photo_url)}"><span role="status">Memuat foto…</span></div>`,
+    footer: '',
+  };
+}
+
+export async function showAttendancePhoto(panel, client, outletId, signal) {
+  const holder = panel?.querySelector('[data-attendance-photo-preview][data-reference]');
+  if (!holder) return;
+  const reference = holder.dataset.reference;
+  holder.removeAttribute('data-reference');
+  const current = () => holder.isConnected && !signal.aborted;
+  try {
+    const blob = await loadAttendancePhoto(client, reference, outletId, signal);
+    if (!current()) return;
+    if (!blob) throw new Error('Foto tidak tersedia.');
+    const image = new Image();
+    image.alt = 'Foto absensi karyawan';
+    image.src = await readImageData(blob);
+    await image.decode();
+    if (current()) holder.replaceChildren(image);
+  } catch {
+    if (current()) holder.textContent = 'Foto tidak tersedia. Tutup lalu coba lagi.';
+  }
 }
 
 function readImageData(blob) {

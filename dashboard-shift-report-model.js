@@ -22,7 +22,16 @@ const arrayKeys=['shifts','staff','sales','cashFlows','refunds','logs'];
 const totals=['startingCash','cashSales','nonCashSales','cashReceiptsGross','nonCashReceiptsGross','refundNonCashOut','totalSales','receiptsGross','refundSales','netReceipts','subtotal','discount','tax','service','surcharge','rounding','mdr','manualIn','manualOut','expenseOut','expenseReversalIn','refundCashOut','cashIn','cashOut','expectedComputed','expectedSaved','actualCash','differenceSaved','differenceComputed','reconciliationDifference'];
 export const SHIFT_REPORT_STATUSES=Object.freeze(['all','closed','open','review']);
 export function shiftReportDateLabel(value){if(!day(value))return '—';const[y,m,d]=value.split('-');return `${Number(d)} ${['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][Number(m)-1]} ${y}`;}
-function parts(stamp,timeZone){return Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(stamp).map(p=>[p.type,p.value]));}
+// Legacy receipt matching probes several timestamps per row. Keep only the
+// most recently used timezone formatter, never dates, outlet data or amounts.
+let calendar;
+function parts(stamp,timeZone){
+  if (!calendar || calendar.zone !== timeZone) {
+    const formatter = new Intl.DateTimeFormat('en-GB',{timeZone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+    calendar = { zone:timeZone, formatter };
+  }
+  return Object.fromEntries(calendar.formatter.formatToParts(stamp).map(p=>[p.type,p.value]));
+}
 function local(stamp,zone){if(stamp===null)return{date:null,time:'',label:'—'};const p=parts(stamp,zone),date=`${p.year}-${p.month}-${p.day}`,time=`${p.hour}.${p.minute}`;return{date,time,label:`${shiftReportDateLabel(date)} · ${time}`};}
 function minuteCandidates(date,time,zone){if(!day(date)||!/^([01]\d|2[0-3])[.:]([0-5]\d)(?::00)?$/.test(time))return[];const[y,m,d]=date.split('-').map(Number),[h,n]=time.replace('.',':').split(':').map(Number),naive=Date.UTC(y,m-1,d,h,n),candidates=[];
  for(const delta of[-129600000,0,129600000]){const probe=naive+delta,p=parts(probe,zone),offset=Date.UTC(+p.year,+p.month-1,+p.day,+p.hour,+p.minute,+p.second)-probe,stamp=naive-offset,q=parts(stamp,zone);if(q.year===String(y)&&+q.month===m&&+q.day===d&&+q.hour===h&&+q.minute===n)candidates.push(stamp);}return uniq(candidates);}

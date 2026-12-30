@@ -4,7 +4,8 @@ import {validateRange} from '/dashboard-data.js';
 export const COMMISSION_SUMMARY_COLUMNS=Object.freeze(['Nama Karyawan','Cabang','Transaksi','Produk','Komisi']);
 export const COMMISSION_COUNT_NOTE='Transaksi = jumlah transaksi unik yang menghasilkan komisi transaksi. Produk = jumlah unit produk yang menghasilkan komisi produk, sebelum refund. Unit produk dihitung per penerima, sehingga unit yang dilayani bersama dapat muncul pada beberapa karyawan. Refund tidak dihitung sebagai transaksi atau penjualan baru; nilai Komisi sudah dikurangi refund.';
 export const COMMISSION_DETAIL_COLUMNS=Object.freeze(['Nama Karyawan','ID Karyawan','Cabang','Tanggal Transaksi','ID Transaksi','ID Checkout','Jenis Catatan','Jenis Komisi','Nama Produk','ID Produk','Unit Produk','Unit Refund Tercatat','Sumber Kuantitas','Grup Komisi','ID Grup','Versi Aturan','Jenis Tarif','Nilai Tarif','Dasar Diskon','Pembagian','Dasar Komisi (Rp)','Komisi Lunas (Rp)','Pengurang Refund (Rp)','Komisi Bersih (Rp)','ID Refund','ID Catatan','Waktu Pencatatan','Sumber Nama Produk']);
-const compare=(a,b)=>a.staff_name.localeCompare(b.staff_name,'id',{sensitivity:'base',numeric:true})||a.staff_id.localeCompare(b.staff_id);
+const staffOrder = new Intl.Collator('id', {sensitivity:'base', numeric:true});
+const compare=(a,b)=>staffOrder.compare(a.staff_name,b.staff_name)||a.staff_id.localeCompare(b.staff_id);
 export const normalizeCommissionFilters=filters=>({search:String(filters?.search||'').trim().slice(0,200)});
 export function commissionReportTimezone(timeZone) {
   const zone=timeZone||Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC';
@@ -24,7 +25,7 @@ function legacySummary(report,outletName){
   }
   return [...groups.values()].map(g=>({...g,transaction_count:g.unknownTransactions?null:g.transactions.size,product_quantity:g.unknown_product_quantity_count?null:0,net:g.earned-g.reversed}));
 }
-export function commissionReportModel(report,{outlet,filters,generatedAt,timeZone}={}) {
+export function commissionReportModel(report,{outlet,filters,generatedAt,timeZone,summaryOnly=false}={}) {
   const selected=outlet||{id:report?.outlet_id,name:report?.outlet_name};
   validateRange({start:report?.date_from,end:report?.date_until});
   validateCommissionReport(report,selected,{start:report?.date_from,end:report?.date_until});
@@ -33,7 +34,10 @@ export function commissionReportModel(report,{outlet,filters,generatedAt,timeZon
   const allSummary=(report.report_version>=2?report.summary:legacySummary(report,outletName)).map(row=>({...row})).sort(compare);
   const summary=allSummary.filter(row=>!search||`${row.staff_name}\n${row.outlet_name}`.toLocaleLowerCase('id-ID').includes(search));
   const staff=new Set(summary.map(row=>row.staff_id));
-  const items=report.items.filter(row=>staff.has(row.staff_id)).map(row=>({...row})).sort((a,b)=>compare(a,b)||String(a.sale_date).localeCompare(String(b.sale_date))||String(a.created_at).localeCompare(String(b.created_at))||String(a.id).localeCompare(String(b.id)));
+  // Server summaries need only the number of matching entries and their warning flags.
+  // Detail views and all exports retain the complete ordered, independent snapshots.
+  const matches=report.items.filter(row=>staff.has(row.staff_id));
+  const items=summaryOnly ? matches : matches.map(row=>({...row})).sort((a,b)=>compare(a,b)||String(a.sale_date).localeCompare(String(b.sale_date))||String(a.created_at).localeCompare(String(b.created_at))||String(a.id).localeCompare(String(b.id)));
   const totals=summary.reduce((g,row)=>({earned:g.earned+row.earned,reversed:g.reversed+row.reversed,net:g.net+row.net}),{earned:0,reversed:0,net:0});
   const hasHistorical=report.report_version===3;
   if(hasHistorical)totals.source=summary.reduce((n,row)=>n+row.source,0);

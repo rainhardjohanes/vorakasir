@@ -69,7 +69,7 @@ export async function loadOutlets(client, userId, signal) {
   }
   return outlets.map(outlet => ({ ...outlet, businessName: names.get(outlet.id) }));
 }
-export async function loadReport(client, userId, outlet, range, signal, {inventoryFinance:includeFinance=true}={}) {
+export async function loadReport(client, userId, outlet, range, signal, {inventoryFinance:includeFinance=true,salesReader}={}) {
   validateRange(range);
   if (!userId || outlet?.merchant_id !== userId || outlet?.is_deleted !== false || !outlet?.id) throw new Error('Outlet tidak tersedia untuk akun ini.');
   const valid = row => row.outlet_id === outlet.id;
@@ -77,7 +77,11 @@ export async function loadReport(client, userId, outlet, range, signal, {invento
   const envelopeStart = new Date(Date.parse(range.start) - 14 * 3600000).toISOString();
   const envelopeEnd = new Date(Date.parse(range.end) + 38 * 3600000).toISOString();
   const [sales, legacy, ledger, context] = await Promise.all([
-    collect(() => client.from('sales').select('*').eq('outlet_id', outlet.id).gte('date', range.start).lte('date', range.end), inRange, signal),
+    salesReader ? salesReader().then(rows=>{
+      if(!Array.isArray(rows)||rows.length>MAX_ROWS||!rows.every(row=>row.id&&inRange(row))||
+        new Set(rows.map(row=>row.id)).size!==rows.length)throw new Error('Perubahan data penjualan tidak lengkap.');
+      return rows;
+    }) : collect(() => client.from('sales').select('*').eq('outlet_id', outlet.id).gte('date', range.start).lte('date', range.end), inRange, signal),
     collect(() => client.from('cash_flows').select('*,linked_expenses:vora_operating_expenses(id,outlet_id,cash_flow_id)').eq('outlet_id', outlet.id).eq('type', 'OUT').gte('created_at', envelopeStart).lt('created_at', envelopeEnd), valid, signal),
     collect(() => client.from('vora_operating_expenses').select('*').eq('outlet_id', outlet.id).gte('business_date', range.start).lte('business_date', range.end), valid, signal),
     (async()=>{

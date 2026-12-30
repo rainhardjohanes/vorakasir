@@ -97,7 +97,7 @@ function htmlTable(names, rows, formats) {
 function panel(title,body) {
   return '<section class="r-card"><header class="r-card-head"><h2>'+escapeHtml(title)+'</h2></header>'+body+'</section>';
 }
-export function renderSalesAnalysis(report, outletCount) {
+export function renderSalesAnalysis(report, outletCount, paginate = rows => ({ chosen:rows, footer:'' })) {
   const {current,prior} = report;
   const sections = [];
   if (outletCount>1) sections.push('<nav aria-label="Cakupan analisis" class="r-chart-controls"><a class="btn btn-secondary" href="#sales-analysis" '+(!report.all?'aria-current="page"':'')+'>Outlet terpilih</a><a class="btn btn-secondary" href="#sales-analysis?scope=all" '+(report.all?'aria-current="page"':'')+'>Semua outlet saya</a></nav>');
@@ -106,10 +106,12 @@ export function renderSalesAnalysis(report, outletCount) {
     [[formatRange(report.range),current.count,current.gross,current.net,average(current)],[formatRange(report.previous),prior.count,prior.gross,prior.net,average(prior)]],
     [null,format,rupiah,rupiah,rupiah])));
   const rows = report.branches.map(b=>[b.label,b.current.count,b.current.net,b.previous.net,b.current.net===null||b.previous.net===null?null:b.current.net-b.previous.net,share(b.current.net,current.net)]);
-  sections.push(panel('Penjualan per outlet',htmlTable(['Outlet','Jumlah struk','Neto periode ini','Neto sebelumnya','Perubahan','Kontribusi (%)'],rows,[null,format,rupiah,rupiah,rupiah,format])));
-  for (const [title,label,groups] of [['Penjualan per hari','Tanggal usaha',report.days.map(([day,amount])=>[formatRange({start:day,end:day}),amount])],['Waktu penjualan','Jam pada struk',report.hours],['Jenis pesanan','Jenis pesanan',report.orders]]) {
-    const lines = groupRows(groups,current.net);
-    sections.push(panel(title,lines.length?htmlTable([label,...headers.slice(1)],lines,[null,format,rupiah,rupiah,rupiah,format]):'<p>Belum ada transaksi pada periode ini.</p>'));
+  const outlets = paginate(rows, 'branches');
+  sections.push(panel('Penjualan per outlet', htmlTable(['Outlet','Jumlah struk','Neto periode ini','Neto sebelumnya','Perubahan','Kontribusi (%)'],outlets.chosen,[null,format,rupiah,rupiah,rupiah,format]) + outlets.footer));
+  for (const [key,title,label,groups] of [['days','Penjualan per hari','Tanggal usaha',report.days.map(([day,amount])=>[formatRange({start:day,end:day}),amount])],['hours','Waktu penjualan','Jam pada struk',report.hours],['orders','Jenis pesanan','Jenis pesanan',report.orders]]) {
+    const { chosen, footer } = paginate(groups, key);
+    const lines = groupRows(chosen, current.net);
+    sections.push(panel(title,lines.length ? htmlTable([label,...headers.slice(1)],lines,[null,format,rupiah,rupiah,rupiah,format]) + footer : '<p>Belum ada transaksi pada periode ini.</p>'));
   }
   return '<div class="reports-surface" data-sales-analysis>'+sections.join('')+'<p class="r-footnote">'+note+'</p></div>';
 }

@@ -47,6 +47,8 @@ let authStorage = createAuthStorage(storage), client = createClient(authStorage)
 const app = document.querySelector('#app'), modalRoot = document.querySelector('#modal-root');
 const identity = identityGuard(), outletsScope = requestScope(), pageScope = requestScope();
 const recentCommission = commissionMemory();
+const useReportService=document.querySelector('meta[name="vora-report-service"]')?.content==='v1';
+let serviceModule;
 const authRoutes = new Set(['login','signup','verify','business','forgot','reset']);
 let billingReturn = location.search ? billingReturnId(location.search) : null;
 const operationRoutes = new Set(['subscription','products','settings','promotions','customers','inventory']);
@@ -166,6 +168,7 @@ function loading(message='Memuat data outlet…') { return `<div class="loading-
 function errorView(message) { return `<div class="card error-state" role="alert"><h2>Data belum tersedia</h2><p>${h(message)}</p><button class="btn btn-primary" data-action="refresh">Coba lagi</button><button class="btn btn-secondary" data-action="logout">Keluar akun</button></div>`; }
 function resetData() { clearPrintSnapshot(); subscriptionRefreshRequest=null;outletsScope.cancel();pageScope.cancel();state.outlets=[];state.outletId='';state.report=null;state.data=null;state.unpaid=null;state.commissionPilotEnabled=false;state.commissionEnabled=false;state.ready=false;state.error='';cleanupPage?.();cleanupPage=null;closeModal(); }
 async function adoptSession(session, preferredOutlet) {
+  serviceModule?.clearRemote();
   recentCommission.clear();
   const user=session?.user||null;
   if(identity.id!==user?.id){identity.set(user?.id||null);resetData();}
@@ -259,6 +262,22 @@ async function render() {
     if(!features?.staff_commissions||!features?.subscription_active)recentCommission.clear();
     if(current==='commission-report'&&features?.pilot_enabled!==true)throw new Error('Halaman belum tersedia untuk outlet ini.');
     const eventRegister = current === 'refunds' && new URLSearchParams(location.hash.split('?')[1]).get('tab') !== 'struk';
+    if(useReportService&&!operationRoutes.has(current)){
+      serviceModule=await import('/dashboard-remote.js?v=service1');
+      if(!scope.current()||!validIdentity())return;
+      const all=current==='sales-analysis'&&new URLSearchParams(location.hash.split('?')[1]).get('scope')==='all';
+      const screen=await serviceModule.prepareScreen(commonApi(sequence,scope.signal),
+        {view:current,all,eventRegister,features,refresh:manualRefreshBusy});
+      if(!scope.current()||!validIdentity()||sequence!==renderSequence)return;
+      if(current==='saved-orders')state.unpaid=screen.report;
+      else state.report=screen.report;
+      state.commissionPilotEnabled=features?.pilot_enabled===true;
+      state.commissionEnabled=features?.staff_commissions===true;
+      state.loading=false;
+      app.innerHTML=shell(current,screen.html);syncMenuAccess();
+      cleanupPage=screen.mount(document.querySelector('#page-content'));
+      return;
+    }
     const attendance = current === 'attendance-report' ? await Promise.all([
       import('/dashboard-attendance-data.js'),
       import('/dashboard-attendance.js'),
@@ -312,6 +331,7 @@ async function render() {
   }catch(error){if(sequence!==renderSequence||!scope.current()||!validIdentity())return;state.loading=false;state.error=safeError(error);app.innerHTML=shell(current,errorView(state.error));syncMenuAccess();}
 }
 async function logout({broadcast=true}={}) {
+  serviceModule?.clearRemote();
   recentCommission.clear();
   restoringSession=false;pendingAuthUserId=null;billingReturn=null;
   if(logoutBusy)return;
@@ -364,6 +384,8 @@ function openReportExport(entirePeriod,{shiftId,kind}={}){
   const view=route(),selected=outlet(),host=document.querySelector('#page-content'),range={...state.range};
   const saved=view==='saved-orders',special=saved||view==='attendance-report';
   const report=saved?state.unpaid:state.report;
+  if(report?.invalid)return;
+  if(host?.hasAttribute('aria-busy')){toast('Tunggu sebentar, filter laporan sedang diperbarui.');return;}
   if(!report||!selected||state.loading||state.error||!host)return;
   if(salesDetails.has(view)){
     try {validateSalesRange(range);validateSalesRange(report.range);}
@@ -383,8 +405,10 @@ function openReportExport(entirePeriod,{shiftId,kind}={}){
       description='Analisis sesuai cakupan yang dipilih, termasuk periode pembanding.';
     }else if(view==='shift-report'){
       options.filters={...readShiftReportFilters(host),...(shiftId?{shiftId}:{})};
-      options.model=buildShiftReportModel(report,options.filters);
-      if(!options.model.complete)throw new TypeError('Laporan shift belum lengkap. Muat ulang laporan.');
+      if(!report.remote){
+        options.model=buildShiftReportModel(report,options.filters);
+        if(!options.model.complete)throw new TypeError('Laporan shift belum lengkap. Muat ulang laporan.');
+      }
       workbook=createShiftReportWorkbook;
       description=(shiftId?'Shift terpilih':'Seluruh shift sesuai filter')+' beserta rincian pembayaran, transaksi, kas masuk dan keluar, serta refund.';
     }else if(view==='tax-report'){
@@ -443,7 +467,33 @@ function openReportExport(entirePeriod,{shiftId,kind}={}){
   const dates=saved?(options.filters.dateFrom||'awal')+'-'+(options.filters.dateUntil||'terkini'):range.start+'-'+range.end;
   const filename='VORA-'+(shiftId?'rincian-shift':view)+'-';
   el.querySelector('#switch-export-scope')?.addEventListener('click',()=>{if(valid())openReportExport(!entirePeriod)},{signal});
-  el.querySelector('#export-print')?.addEventListener('click',()=>{if(!valid())return;closeModal();printSnapshot(options)},{signal});
+  async function completeExport(){
+    if(!report.remote||options.report!==report)return;
+    const {readSnapshot}=await import('/dashboard-report-read.js');
+    if(!valid())return;
+    const features=await loadOutletFeatures(client,selected,signal);
+    if(!valid())return;
+    const complete=await readSnapshot({client,user:state.user,outlet:selected,outlets:state.outlets,features,signal,
+      view,range,all:report.all,eventRegister:report.eventRegister});
+    if(!valid())return;
+    if(view==='shift-report'){
+      options.model=buildShiftReportModel(complete,options.filters);
+      if(!options.model.complete)throw new TypeError('Laporan shift belum lengkap.');
+    }
+    if(view==='staff-performance')options.model=complete;
+    options.report=complete;
+    options.generatedAt=new Date().toISOString();
+  }
+  if(report.remote)status.textContent='Semua halaman diambil saat Anda memilih format, sesuai data terbaru saat pengunduhan.';
+  el.querySelector('#export-print')?.addEventListener('click',async()=>{
+    if(!valid()||busy)return;
+    busy=true;
+    try{
+      status.textContent='Menyiapkan laporan cetak…';await completeExport();
+      if(!valid())return;closeModal();printSnapshot(options);
+    }catch(error){if(valid())status.textContent=reportDownloadError(error,'pdf')}
+    finally{busy=false}
+  },{signal});
   let busy=false;
   async function download(format,variant='detail'){
     if(busy||!valid())return;
@@ -453,6 +503,8 @@ function openReportExport(entirePeriod,{shiftId,kind}={}){
     buttons.forEach(b=>b.disabled=true);
     status.classList.remove('vx-failed');status.textContent=pdf?'Menyiapkan PDF…':'Menyiapkan Excel…';
     try{
+      await completeExport();
+      if(!valid())return;
       const bytes=pdf?await (async()=>{
         if(salesPdf){
           const build=daily?(await import('/dashboard-sales-daily.js')).createDailyPdf:(await import('/dashboard-sales-detail.js')).createDetailPdf;

@@ -115,7 +115,7 @@ export function commissionMemory() {
     },
   };
 }
-export async function loadCommissionReport(client,user,outlet,range,signal,{features,memory,salesReport}={}) {
+export async function loadCommissionReport(client,user,outlet,range,signal,{features,memory,salesReport,commissionReader}={}) {
   validateRange(range); await verifyOwner(client,user,outlet,signal);
   abort(signal);
   const eligible=memory && features?.subscription_active===true && features.tier==='premium' &&
@@ -124,7 +124,7 @@ export async function loadCommissionReport(client,user,outlet,range,signal,{feat
   const prior=eligible && !salesReport && memory.read(key);
   if(prior)return validateCommissionReport(prior,outlet,range);
   memory?.clear();
-  const data = await rpc(client,'vora_commission_report',{p_outlet_id:outlet.id,p_date_from:range.start,p_date_until:range.end},signal);
+  const data = commissionReader ? await commissionReader() : await rpc(client,'vora_commission_report',{p_outlet_id:outlet.id,p_date_from:range.start,p_date_until:range.end},signal);
   validateCommissionReport(data,outlet,range);
   const inRange=r=>r.outlet_id===outlet.id&&r.date>=range.start&&r.date<=range.end;
   let sales;

@@ -16,8 +16,23 @@ export function filterCommissionGroups(rules, filters = {}) {
 }
 const hasGroupFilters = filters => !!String(filters.search||'').trim() || ['product','transaction'].includes(filters.scope) || ['active','draft'].includes(filters.status);
 const groupCount = (rules,matches,filters) => hasGroupFilters(filters)?`${matches.length} dari ${rules.length} grup komisi`:`${rules.length} grup komisi`;
+function componentSummary(rule) {
+  const fees=rule.flexible.components.map(part=>`<div><dt>${h(part.name)}</dt><dd>${money(part.value)}</dd></div>`).join('');
+  return `<strong class="commission-rate">${money(rule.value)} / paket</strong>
+    <p>Komisi otomatis per layanan</p>
+    <dl>${fees}<div><dt>Pilihan wajib</dt><dd>1 staf per layanan</dd></div>
+    <div><dt>Cakupan</dt><dd>${rule.staff_ids.length} staf · ${rule.product_ids.length} produk</dd></div></dl>`;
+}
+function groupSummary(rule) {
+  if(rule.flexible?.components)return componentSummary(rule);
+  return `<strong class="commission-rate">${h(rule.flexible?.enabled?`Maks. ${flexibleLabel(rule.flexible.max_total)} / unit`:label(rule))}</strong>
+    <p>${rule.scope==='product'?'Komisi produk':'Komisi transaksi'} · ${rule.discount_basis==='before'?'Sebelum diskon':'Setelah diskon'}</p>
+    <dl><div><dt>Pemilihan staf</dt><dd>${rule.selection_mode==='single'?'Satu staf':'Beberapa staf'} · ${rule.required?'Wajib':'Opsional'}</dd></div>
+    <div><dt>${rule.flexible?.enabled?'Fleksibel':'Pembagian'}</dt><dd>${rule.flexible?.enabled?`${rule.flexible.scenarios.length} skenario${rule.flexible.allow_manual?' · input manual kasir':''}`:rule.multi_staff_mode==='split'?'Dibagi rata':'Penuh per staf'}</dd></div>
+    <div><dt>Cakupan</dt><dd>${rule.staff_ids.length} staf${rule.scope==='product'?` · ${rule.product_ids.length} produk`:''}</dd></div></dl>`;
+}
 function commissionGroupCards(rules,enabled,total) {
-  return rules.map(rule=>`<article class="commission-group"><header><div><span class="ops-pill ${rule.is_active?'green':'neutral'}">${rule.is_active?'Aktif':'Draf / nonaktif'}</span><h3>${h(rule.name)}</h3></div>${enabled?`<button class="btn btn-secondary" data-commission-edit="${h(rule.id)}" type="button">Ubah</button>`:''}</header><strong class="commission-rate">${h(rule.flexible?.enabled?`Maks. ${flexibleLabel(rule.flexible.max_total)} / unit`:label(rule))}</strong><p>${rule.scope==='product'?'Komisi produk':'Komisi transaksi'} · ${rule.discount_basis==='before'?'Sebelum diskon':'Setelah diskon'}</p><dl><div><dt>Pemilihan staf</dt><dd>${rule.selection_mode==='single'?'Satu staf':'Beberapa staf'} · ${rule.required?'Wajib':'Opsional'}</dd></div><div><dt>${rule.flexible?.enabled?'Fleksibel':'Pembagian'}</dt><dd>${rule.flexible?.enabled?`${rule.flexible.scenarios.length} skenario${rule.flexible.allow_manual?' · input manual kasir':''}`:rule.multi_staff_mode==='split'?'Dibagi rata':'Penuh per staf'}</dd></div><div><dt>Cakupan</dt><dd>${rule.staff_ids.length} staf${rule.scope==='product'?` · ${rule.product_ids.length} produk`:''}</dd></div></dl><small>Versi ${rule.version} · Riwayat transaksi memakai aturan saat transaksi.</small></article>`).join('')||(total?'<div class="ops-empty">Tidak ada grup yang sesuai.<small>Ubah pencarian atau reset filter untuk melihat grup lainnya.</small></div>':'<div class="ops-empty">Belum ada grup komisi.<small>Mulai dengan grup produk atau transaksi, lalu pilih staf penerimanya.</small></div>');
+  return rules.map(rule=>`<article class="commission-group"><header><div><span class="ops-pill ${rule.is_active?'green':'neutral'}">${rule.is_active?'Aktif':'Draf / nonaktif'}</span><h3>${h(rule.name)}</h3></div>${enabled?`<button class="btn btn-secondary" data-commission-edit="${h(rule.id)}" type="button">Ubah</button>`:''}</header>${groupSummary(rule)}<small>Versi ${rule.version} · Riwayat transaksi memakai aturan saat transaksi.</small></article>`).join('')||(total?'<div class="ops-empty">Tidak ada grup yang sesuai.<small>Ubah pencarian atau reset filter untuk melihat grup lainnya.</small></div>':'<div class="ops-empty">Belum ada grup komisi.<small>Mulai dengan grup produk atau transaksi, lalu pilih staf penerimanya.</small></div>');
 }
 export function commissionSettingsView(catalog, data, filters = {}) {
   const enabled = catalog.commission_enabled;
@@ -38,7 +53,24 @@ function scenarioRate(rate,staff,selected,kind) {
 function scenarioForm(scenario,staff,selected,kind) {
   return `<article class="commission-scenario" data-commission-scenario="${h(scenario.id)}"><header><h4>Skenario komisi</h4><button class="btn btn-secondary" type="button" data-commission-scenario-remove>Hapus skenario</button></header><label class="field ops-field"><span>Nama skenario</span><input class="input" data-commission-scenario-name maxlength="80" value="${h(scenario.name)}" placeholder="Contoh: Dikerjakan bersama"></label><div data-commission-rates>${scenario.rates.map(rate=>scenarioRate(rate,staff,selected,kind)).join('')}</div><div class="commission-scenario-footer"><button class="btn btn-secondary" type="button" data-commission-rate-add>Tambah staf</button><p data-commission-scenario-total role="status" aria-live="polite"></p></div></article>`;
 }
+function componentForm(rule,data) {
+  const catalog=new Map(data.products.filter(row=>row.outlet_id===rule.outlet_id).map(row=>[row.id,row.name]));
+  const productNames=rule.product_ids.map(id=>h(catalog.get(id)||'Produk nonaktif')).join(', ');
+  const roster=data.staff.filter(row=>row.outlet_id===rule.outlet_id&&!row.deleted_at);
+  return `<form id="commission-form" class="commission-form">
+    <label class="field ops-field"><span>Nama grup</span><input class="input" name="name" maxlength="80" required value="${h(rule.name)}"></label>
+    <section class="commission-group" aria-label="Rincian komisi">
+      <header><h3>${productNames}</h3><span class="ops-pill ${rule.is_active?'green':'neutral'}">${rule.is_active?'Aktif':'Draf / nonaktif'}</span></header>
+      ${componentSummary(rule)}
+      <p>Kasir memilih satu staf untuk setiap layanan. Jika staf yang sama menangani keduanya, ia menerima ${money(rule.value)} per paket.</p>
+    </section>
+    ${checkList('staff_ids',roster,rule.staff_ids,'Staf penerima')}
+    <p class="ops-note">Hanya nama grup dan daftar staf yang dapat diubah. Perubahan berlaku untuk transaksi berikutnya.</p>
+    <p data-commission-error class="ops-inline-error" role="alert" hidden></p>
+  </form>`;
+}
 export function commissionForm(rule, data) {
+  if(rule.flexible?.components)return componentForm(rule,data);
   const flexible=rule.flexible?.enabled===true,config=flexible?rule.flexible:{allow_manual:true,max_total:{kind:'percent',value:0},scenarios:[]};
   return `<form id="commission-form" class="commission-form"><div class="ops-form-grid"><label class="field ops-field"><span>Nama grup</span><input class="input" name="name" maxlength="80" required value="${h(rule.name)}" placeholder="Contoh: Komisi pelayanan"></label>${select('is_active','Status',String(rule.is_active),[['false','Draf / nonaktif'],['true','Aktif']])}${select('scope','Jenis komisi',rule.scope,[['product','Per produk'],['transaction','Per transaksi']])}${select('discount_basis','Dasar perhitungan',rule.discount_basis,[['before','Sebelum diskon'],['after','Setelah diskon']])}${select('selection_mode','Jumlah staf yang dipilih',rule.selection_mode,[['single','Satu staf'],['multiple','Beberapa staf']])}${select('required','Wajib memilih staf?',String(rule.required),[['false','Tidak, boleh dilewati'],['true','Ya, wajib dipilih di kasir']])}</div><div data-commission-standard ${flexible?'hidden':''}><div class="ops-form-grid">${select('kind','Besaran',rule.kind,[['percent','Persentase (%)'],['fixed','Nominal Rupiah']])}<label class="field ops-field"><span>Nilai komisi</span><input class="input" name="value" type="number" inputmode="numeric" min="0" step="1" max="${rule.kind==='percent'?100:1000000000000}" value="${h(rule.value)}" required><small data-commission-value-note>${rule.kind==='fixed'?'Nominal produk berlaku untuk setiap unit.':'Persentase 0–100 dari harga produk yang berlaku.'}</small></label>${select('multi_staff_mode','Jika beberapa staf dipilih',rule.multi_staff_mode,[['split','Komisi dibagi rata'],['full','Setiap staf mendapat komisi penuh']])}</div></div>${checkList('staff_ids',data.staff,rule.staff_ids,'Staf penerima')}<div data-commission-products ${rule.scope==='transaction'?'hidden':''}>${checkList('product_ids',data.products,rule.product_ids,'Produk yang berlaku')}</div><fieldset class="commission-picks commission-flexible" data-commission-flexible ${rule.scope==='transaction'?'hidden':''}><legend>Komisi fleksibel per produk</legend>${select('flexible_enabled','Gunakan skenario dan batas total komisi',String(flexible),[['false','Tidak, gunakan komisi biasa'],['true','Ya, aktifkan komisi fleksibel']])}<div data-commission-flexible-fields ${flexible?'':'hidden'}><p class="ops-note"><span data-commission-choice-note>${config.allow_manual?'Kasir wajib memilih skenario atau mengisi komisi setiap staf.':'Kasir wajib memilih salah satu skenario yang disiapkan pemilik.'}</span> Total seluruh staf untuk satu produk tidak boleh melewati batas ini. Satu produk hanya dapat memiliki satu grup komisi aktif saat mode fleksibel digunakan.</p><div class="ops-form-grid">${select('flexible_cap_kind','Satuan komisi dan batas total',config.max_total.kind,[['percent','Persentase (%)'],['fixed','Rupiah per unit']])}<label class="field ops-field"><span>Batas total seluruh staf</span><input class="input" name="flexible_cap_value" type="number" inputmode="numeric" min="0" step="1" max="${config.max_total.kind==='percent'?100:1000000000000}" value="${h(config.max_total.value)}"><small data-commission-cap-note></small></label></div><label class="commission-check"><input type="checkbox" name="flexible_allow_manual" ${config.allow_manual?'checked':''}><span>Izinkan penyesuaian manual oleh kasir<small>Kasir dapat menentukan nilai setiap staf hingga batas total yang Anda tetapkan.</small></span></label><p class="commission-flexible-help">Nilai setiap staf memakai satuan yang sama. Untuk jumlah produk lebih dari satu, batas Rupiah berlaku per unit. Tarif skenario dan input manual menggantikan pembagian komisi biasa.</p><div data-commission-scenarios>${config.scenarios.map(scenario=>scenarioForm(scenario,data.staff,rule.staff_ids,config.max_total.kind)).join('')}</div><button class="btn btn-secondary" type="button" data-commission-scenario-add>Tambah skenario</button><p class="commission-flexible-help" data-commission-manual-note>${config.allow_manual?'Skenario bersifat opsional (maksimal 25). Kasir tetap dapat mengisi komisi manual, termasuk saat belum ada skenario.':'Sediakan minimal satu skenario (maksimal 25). Kasir hanya dapat memakai staf dan nilai yang disimpan dalam skenario.'}</p></div></fieldset><p class="ops-note">Perubahan berlaku untuk transaksi berikutnya. Komisi lama dan nilai pembayaran tidak diubah.</p><p data-commission-error class="ops-inline-error" role="alert" hidden></p></form>`;
 }
@@ -72,6 +104,7 @@ export function mountCommissions(host, api) {
     const selectedStaff=()=>[...form.querySelectorAll('input[name="staff_ids"]:checked')].map(input=>input.value);
     const readFlexible=()=>form.elements.flexible_enabled.value!=='true'?undefined:{version:1,enabled:true,allow_manual:form.elements.flexible_allow_manual.checked,max_total:{kind:form.elements.flexible_cap_kind.value,value:form.elements.flexible_cap_value.value},scenarios:[...form.querySelectorAll('[data-commission-scenario]')].map(scenario=>({id:scenario.dataset.commissionScenario,name:scenario.querySelector('[data-commission-scenario-name]').value,rates:[...scenario.querySelectorAll('[data-commission-rate]')].map(rate=>({staff_id:rate.querySelector('[data-commission-rate-staff]').value,kind:form.elements.flexible_cap_kind.value,value:rate.querySelector('[data-commission-rate-value]').value}))}))};
     function refreshFlexible() {
+      if(rule.flexible?.components)return;
       const product=form.elements.scope.value==='product';
       if(!product)form.elements.flexible_enabled.value='false';
       const enabled=product&&form.elements.flexible_enabled.value==='true',kind=form.elements.flexible_cap_kind.value,maximum=kind==='percent'?100:1000000000000;
@@ -109,12 +142,13 @@ export function mountCommissions(host, api) {
     },{signal:editCtrl.signal});
     form.addEventListener('focusin',event=>{if(event.target.type==='number'&&event.target.value==='0')event.target.select();},{signal:editCtrl.signal});
     form.addEventListener('change',()=>{
+      if(rule.flexible?.components)return;
       refreshFlexible();
       form.elements.value.max=form.elements.kind.value==='percent'?'100':'1000000000000';
       form.querySelector('[data-commission-value-note]').textContent=form.elements.kind.value==='percent'?'Persentase 0–100 dari harga produk yang berlaku.':form.elements.scope.value==='product'?'Nominal Rupiah untuk setiap unit produk.':'Nominal Rupiah untuk setiap transaksi lunas.';
     },{signal:editCtrl.signal});
     form.addEventListener('click',event=>{
-      const button=event.target.closest('button');if(!button||busy||attempt||conflict)return;
+      const button=event.target.closest('button');if(!button||busy||attempt||conflict||rule.flexible?.components)return;
       const scenario=button.closest('[data-commission-scenario]'),kind=form.elements.flexible_cap_kind.value;
       if(button.hasAttribute('data-commission-scenario-add')){
         if(form.querySelectorAll('[data-commission-scenario]').length>=25)return;
@@ -133,7 +167,13 @@ export function mountCommissions(host, api) {
     form.addEventListener('submit',async event=>{
       event.preventDefault(); if(busy||conflict||!live())return;
       try {
-        if(!attempt){const values=new FormData(form);attempt=commissionDraft({...Object.fromEntries(values),id:rule.id,is_active:values.get('is_active')==='true',required:values.get('required')==='true',staff_ids:values.getAll('staff_ids'),product_ids:values.getAll('product_ids'),flexible:readFlexible()},api.outlet.id,{...api.data,existing,rules:catalog.rules});}
+        if(!attempt){
+          const values=new FormData(form);
+          const draft=rule.flexible?.components
+            ? {...rule,name:values.get('name'),staff_ids:values.getAll('staff_ids')}
+            : {...Object.fromEntries(values),id:rule.id,is_active:values.get('is_active')==='true',required:values.get('required')==='true',staff_ids:values.getAll('staff_ids'),product_ids:values.getAll('product_ids'),flexible:readFlexible()};
+          attempt=commissionDraft(draft,api.outlet.id,{...api.data,existing,rules:catalog.rules});
+        }
       }catch(error){feedback(commissionError(error));return;}
       busy=true;errorBox.hidden=true;
       const controls=[...panel.querySelectorAll('button,input,select,textarea')];controls.forEach(control=>control.disabled=true);panel.setAttribute('aria-busy','true');

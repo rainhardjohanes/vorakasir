@@ -1,3 +1,4 @@
+import { categoryTaxBalance } from '/dashboard-lib-refundReports.js';
 import { verifiedSaleRefund } from '/dashboard-sales-refund-amount.js';
 import { readReceiptCost, readCostReturn, readInventoryItemCost } from '/dashboard-lib-paymentCost.js';
 import { isImportedHistory, historicalTenderSnapshot } from '/dashboard-lib-importedHistory.js';
@@ -79,6 +80,7 @@ export function calculateProfitLoss(sales, logs = [], inventory = null) {
     inventoryAdjustments: [], inventoryResolvedRows: [], inventoryWasteRows: [], issues: [], complete: true };
   let provisionalReceiptCost = false;
   let unknownRefund = false;
+  let unknownCategoryTax = false;
   const issues = new Set();let cogsUnknown=false;const costIssue=message=>{cogsUnknown=true;issues.add(message);};
   const inventorySales = new Map(),unknownInventoryCost=new Set(),recognized=new Map();
   for (const sale of sales) {
@@ -91,7 +93,12 @@ export function calculateProfitLoss(sales, logs = [], inventory = null) {
       const legacyRefund = !Number(sale.refund_revision) && ['PARTIAL_REFUND', 'REFUNDED'].includes(sale.status);
       issues.add(legacyRefund ? 'Ada refund lama yang perlu direkonsiliasi.' : 'Ada refund yang perlu direkonsiliasi.');
     }
-    const kept = total > 0 ? (total - (refund ?? 0)) / total : 1;
+    const balance = categoryTaxBalance(sale, refund);
+    if (balance?.tax === null) {
+      unknownCategoryTax = true;
+      issues.add('Rincian pajak untuk refund per kategori belum lengkap.');
+    }
+    const kept = balance?.kept ?? (total > 0 ? (total - (refund ?? 0)) / total : 1);
     const parts = {};
     for (const key of ['subtotal', 'discount', 'tax', 'service', 'payment_surcharge', 'mdr_fee']) {
       if (!amount(sale[key])) issues.add('Ada komponen tagihan atau biaya pembayaran yang belum tercatat.');
@@ -102,7 +109,7 @@ export function calculateProfitLoss(sales, logs = [], inventory = null) {
     result.subtotal += parts.subtotal;
     result.discount += parts.discount;
     result.rounding += total - (parts.subtotal - parts.discount + parts.tax + parts.service + parts.payment_surcharge);
-    result.tax += Math.round(parts.tax * kept);
+    result.tax += balance?.tax ?? Math.round(parts.tax * kept);
     result.service += Math.round(parts.service * kept);
     result.surcharge += Math.round(parts.payment_surcharge * kept);
     // Actual MDR charged to merchant is not automatically returned on refund.
@@ -195,11 +202,11 @@ export function calculateProfitLoss(sales, logs = [], inventory = null) {
   result.complete = !issues.size;
   result.costProvisional = provisionalReceiptCost && !result.complete;
   result.margin = result.complete && result.revenue > 0 ? result.contribution / result.revenue * 100 : null;
-  if (unknownRefund || sales.some(isImportedHistory)) {
+  if (unknownCategoryTax || unknownRefund || sales.some(isImportedHistory)) {
     // Keep the established native calculations above, but never expose partial
     // accumulator values as complete historical totals. Propagate unknowns to
     // dependent figures, also for incomplete native rows in the same period.
-    const unknown = new Set();
+    const unknown = new Set(unknownCategoryTax ? ['tax', 'service', 'surcharge', 'revenue'] : []);
     for (const sale of sales) {
       if (historicalTenderSnapshot(sale).kind === 'invalid') {
         for (const key of ['receipts', 'refunds', 'netReceipts', 'subtotal', 'discount', 'rounding', 'tax', 'service', 'surcharge', 'revenue', 'cogs', 'mdr']) unknown.add(key);

@@ -27,7 +27,7 @@ import { createAuthStorage, finishAuthLogout } from '/dashboard-auth-session.js'
 import { icon, escape as h } from '/dashboard-icons.js';
 import { renderAuth, bindAuth } from '/dashboard-auth.js';
 import { renderReport, bindReport, readSalesFilters } from '/dashboard-reports.js';
-import { loadOperations, renderOperations, bindOperations } from '/dashboard-operations.js?v=20261214.extra1';
+import { loadOperations, renderOperations, bindOperations } from '/dashboard-operations.js?v=20261214.extra1-taxscope1';
 import { formatRange, mountDateRange, validateSalesRange } from '/dashboard-date-range.js?v=reportwindow1';
 import { renderSubscriptionCard, billingReturnId } from '/dashboard-subscription.js?v=billing2';
 import { createReportWorkbook, reportWorkbookModel, REPORT_XLSX_MIME } from '/dashboard-report-workbook.js?v=salespdf1';

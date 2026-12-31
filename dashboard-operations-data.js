@@ -395,13 +395,42 @@ export async function saveStaff(client,user,outlet,draft,existing,signal){
   if(!response.data)throw new Error('Staf berubah di perangkat lain. Muat ulang daftar staf.');return ownRow(response.data,outlet);
 }
 export async function deleteStaff(client,user,outlet,member,signal){await verifyOwner(client,user,outlet,signal);ownRow(member,outlet);if(member.role.toLowerCase()==='owner')throw new Error('Akun owner tidak dapat dihapus.');const row=await result(version(client.from('staff').update({deleted_at:new Date().toISOString()}).eq('id',member.id).eq('outlet_id',outlet.id).neq('role','owner').is('deleted_at',null),member).select(STAFF_FIELDS).maybeSingle(),signal);if(!row)throw new Error('Staf berubah atau sudah dihapus. Muat ulang.');return ownRow(row,outlet);}
+const TAX_FIELDS=['ppnActive','ppnRate','ppnScope','ppnCategories','serviceActive','serviceRate','serviceTaxable','isInclusive'];
+async function validateTaxSettings(client,outlet,changes,merged,signal,previous){
+  for(const key of ['ppnRate','serviceRate'])if(key in changes)merged[key]=number(changes[key],'Persentase',100);
+  for(const key of ['ppnActive','serviceActive','serviceTaxable','isInclusive']){
+    if(Object.hasOwn(changes,key)&&typeof changes[key]!=='boolean')throw new Error('Pilihan pajak dan layanan belum valid.');
+  }
+  // Old settings have neither key. Leave them that way when only the rate or service changes.
+  if(!Object.hasOwn(merged,'ppnScope')&&!Object.hasOwn(merged,'ppnCategories'))return;
+  if(!['all','categories'].includes(merged.ppnScope))throw new Error('Pilih cakupan pajak yang tersedia.');
+  if(merged.ppnScope==='all'){
+    if(Object.hasOwn(changes,'ppnCategories')&&(!Array.isArray(changes.ppnCategories)||changes.ppnCategories.length))throw new Error('Hapus pilihan kategori sebelum menerapkan pajak ke semua produk.');
+    merged.ppnCategories=[];
+    return;
+  }
+  const names=merged.ppnCategories;
+  // Archiving the last selected category leaves a restricted, empty list on the server.
+  // Preserve it on unrelated edits. Enabling or creating a rule still requires a selection.
+  if(Array.isArray(names)&&!names.length&&previous?.ppnScope==='categories'&&
+      Array.isArray(previous.ppnCategories)&&!previous.ppnCategories.length&&(!merged.ppnActive||previous.ppnActive))return;
+  if(!Array.isArray(names)||!names.length)throw new Error('Pilih minimal satu kategori yang dikenai pajak.');
+  if(names.some(name=>typeof name!=='string'||!name.trim())||new Set(names).size!==names.length)throw new Error('Pilihan kategori pajak tidak valid. Muat ulang pengaturan.');
+  // Fetch current names independently of the catalog shown on screen. Products reference these names exactly.
+  const categories=await rows(client,'categories','name,outlet_id,deleted_at',outlet,signal,'name');
+  const available=new Set(categories.filter(row=>row.deleted_at==null).map(row=>row.name));
+  if(names.some(name=>!available.has(name)))throw new Error('Kategori pajak sudah berubah atau tidak tersedia di outlet ini. Muat ulang dan pilih kembali.');
+}
 export async function patchSettings(client,user,outlet,field,changes,signal,baseline){
   await verifyOwner(client,user,outlet,signal);
   if(!['profile_data','tax_config','rounding_config','receipt_data'].includes(field))throw new Error('Pengaturan tidak didukung.');
-  const allowed={profile_data:['businessName','address','phone','email','wifiPassword','logoUri','timezone','registerCloseSchedule'],tax_config:['ppnActive','ppnRate','serviceActive','serviceRate','serviceTaxable','isInclusive'],rounding_config:['cashActive','cashMultiplier','nonCashActive','nonCashMultiplier'],receipt_data:[...RECEIPT_KEYS,'footer']}[field];
+  const allowed={profile_data:['businessName','address','phone','email','wifiPassword','logoUri','timezone','registerCloseSchedule'],tax_config:TAX_FIELDS,rounding_config:['cashActive','cashMultiplier','nonCashActive','nonCashMultiplier'],receipt_data:[...RECEIPT_KEYS,'footer']}[field];
   if(!changes||Object.keys(changes).some(key=>!allowed.includes(key)))throw new Error('Kolom pengaturan tidak didukung aplikasi kasir.');
   const before=await settingsRow(client,outlet,signal);
-  if(baseline&&Object.keys(changes).some(key=>JSON.stringify(before?.[field]?.[key])!==JSON.stringify(baseline[key])))throw new Error('Kolom yang Anda ubah telah diperbarui di perangkat lain. Muat ulang pengaturan.');
+  // Rates, scope and taxable service form one pricing rule. Never apply a new percentage
+  // to a different set of categories than the owner saw when editing this form.
+  const compared=field==='tax_config'?TAX_FIELDS:Object.keys(changes);
+  if(baseline&&compared.some(key=>JSON.stringify(before?.[field]?.[key])!==JSON.stringify(baseline[key])))throw new Error('Kolom yang Anda ubah telah diperbarui di perangkat lain. Muat ulang pengaturan.');
   const merged={...(before?.[field]||{}),...changes};
   if(field==='profile_data'){
     if(Object.hasOwn(changes,'timezone')){
@@ -414,7 +443,7 @@ export async function patchSettings(client,user,outlet,field,changes,signal,base
       merged.registerCloseSchedule={...(previous&&typeof previous==='object'&&!Array.isArray(previous)?previous:{}),...validateRegisterCloseSchedule({registerCloseSchedule:changes.registerCloseSchedule})};
     }
   }
-  if(field==='tax_config'){for(const key of ['ppnRate','serviceRate'])if(key in changes)merged[key]=number(changes[key],'Persentase',100);}
+  if(field==='tax_config')await validateTaxSettings(client,outlet,changes,merged,signal,before?.tax_config);
   if(field==='rounding_config'){
     for(const key of ['cashActive','nonCashActive'])if(Object.hasOwn(changes,key)&&typeof changes[key]!=='boolean')throw new Error('Pilihan pembulatan belum valid.');
     for(const key of ['cashMultiplier','nonCashMultiplier'])if(Object.hasOwn(changes,key)){
@@ -423,7 +452,9 @@ export async function patchSettings(client,user,outlet,field,changes,signal,base
       merged[key]=value;
     }
   }
-  return writeSettingField(client,outlet,field,merged,before,signal);
+  const saved=await writeSettingField(client,outlet,field,merged,before,signal);
+  if(field==='tax_config'&&TAX_FIELDS.some(key=>JSON.stringify(saved.tax_config?.[key])!==JSON.stringify(merged[key])))throw new Error('Pengaturan pajak belum dapat dikonfirmasi. Muat ulang sebelum mencoba lagi.');
+  return saved;
 }
 async function writeSettingField(client,outlet,field,value,before,signal){
   let q;

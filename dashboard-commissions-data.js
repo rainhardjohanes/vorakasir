@@ -25,9 +25,38 @@ const rateValue = (kind,raw,label,strict) => {
   if(!['percent','fixed'].includes(kind)||strict&&typeof raw!=='number'||!/^\d+$/.test(text)||!Number.isSafeInteger(value)||value<0||value>(kind==='percent'?100:1000000000000))throw new TypeError(`${label} harus ${kind==='percent'?'persentase bulat 0–100':'Rupiah bulat 0–1.000.000.000.000'}.`);
   return value;
 };
+// Component commissions are provisioned only for compatible cashiers. The
+// dashboard may change the group name and roster, never its pay structure.
+function componentPolicy(config,rule) {
+  if(!exactFields(config,['version','enabled','allow_manual','max_total','scenarios','components'])||
+      config.version!==1||config.enabled!==true||config.allow_manual!==false||
+      !Array.isArray(config.scenarios)||config.scenarios.length!==0||
+      !Array.isArray(config.components)||config.components.length!==2||
+      !exactFields(config.max_total,['kind','value'])||config.max_total.kind!=='fixed'||
+      rule.scope!=='product'||rule.kind!=='fixed'||rule.required!==true||
+      rule.selection_mode!=='multiple'||rule.multi_staff_mode!=='split'){
+    throw new TypeError('Pengaturan komisi per layanan tidak valid. Muat ulang grup.');
+  }
+  const seen=new Set();
+  const components=Array.from(config.components,part=>{
+    if(!exactFields(part,['name','value'])||typeof part.name!=='string'||!part.name.trim()||
+        part.name!==part.name.trim()||Array.from(part.name).length>40||/[\x00-\x1f\x7f]/.test(part.name)||
+        seen.has(part.name.toLowerCase())||!Number.isSafeInteger(part.value)||part.value<=0){
+      throw new TypeError('Setiap layanan perlu nama yang berbeda dan nominal Rupiah positif.');
+    }
+    seen.add(part.name.toLowerCase());
+    return {name:part.name,value:part.value};
+  });
+  const value=components[0].value+components[1].value;
+  if(value>1000000000000||value!==config.max_total.value||value!==rule.value){
+    throw new TypeError('Jumlah komisi kedua layanan harus sama dengan total per paket.');
+  }
+  return {version:1,enabled:true,allow_manual:false,max_total:{kind:'fixed',value},scenarios:[],components};
+}
 export function flexibleCommissionDraft(config,rule,{strict=false}={}) {
   if(config===undefined)return undefined;
   if(!plainObject(config)||typeof config.enabled!=='boolean')throw new TypeError('Pilihan komisi fleksibel tidak valid.');
+  if(Object.hasOwn(config,'components'))return componentPolicy(config,rule);
   if(!config.enabled)return undefined;
   if(!exactFields(config,['version','enabled','allow_manual','max_total','scenarios'])||config.version!==1||typeof config.allow_manual!=='boolean'||rule.scope!=='product'||!exactFields(config.max_total,['kind','value'])||!Array.isArray(config.scenarios)||config.scenarios.length>25||!config.allow_manual&&!config.scenarios.length)throw new TypeError('Komisi fleksibel hanya berlaku untuk produk, dengan batas total dan maksimal 25 skenario. Pilih minimal satu skenario atau izinkan input manual.');
   const max_total={kind:config.max_total.kind,value:rateValue(config.max_total.kind,config.max_total.value,'Batas total komisi',strict)};
@@ -69,6 +98,17 @@ export function commissionDraft(draft, outletId, {staff = [], products = [], exi
   if (draft.is_active && (!staff_ids.length || draft.scope === 'product' && !product_ids.length)) throw new TypeError('Grup aktif wajib memiliki staf dan, untuk komisi produk, minimal satu produk.');
   const rule={id:draft.id,name,is_active:draft.is_active === true,scope:draft.scope,kind:draft.kind,value,discount_basis:draft.discount_basis,required:draft.required === true,selection_mode:draft.selection_mode,multi_staff_mode:draft.multi_staff_mode,staff_ids,product_ids};
   const flexible=flexibleCommissionDraft(draft.flexible,rule);if(flexible)rule.flexible=flexible;
+  if(existing?.flexible?.components||flexible?.components){
+    if(!existing?.flexible?.components||existing.id!==rule.id||existing.outlet_id!==outletId||
+        existing.is_active!==rule.is_active||existing.discount_basis!==rule.discount_basis||
+        JSON.stringify([...existing.product_ids].sort())!==JSON.stringify(rule.product_ids)||
+        JSON.stringify(componentPolicy(existing.flexible,existing))!==JSON.stringify(flexible)){
+      throw new TypeError('Untuk komisi per layanan, hanya nama grup dan daftar staf yang dapat diubah.');
+    }
+    if(rule.is_active&&rule.staff_ids.some(id=>!staff.some(row=>row.id===id&&row.outlet_id===outletId&&!row.deleted_at))){
+      throw new TypeError('Pilih staf aktif di outlet ini.');
+    }
+  }
   const conflict=rule.is_active&&rule.scope==='product'&&rules.find(other=>other.id!==rule.id&&other.is_active&&other.scope==='product'&&(flexible||other.flexible?.enabled===true)&&other.product_ids.some(id=>product_ids.includes(id)));
   if(conflict)throw new TypeError(`Produk sudah dipakai grup aktif “${conflict.name}”. Komisi fleksibel memerlukan satu grup aktif per produk. Ubah cakupan atau nonaktifkan grup tersebut terlebih dahulu.`);
   return rule;
@@ -96,6 +136,11 @@ export async function saveCommissionGroup(client,user,outlet,draft,existing,oper
   validateCommissionCatalog({outlet_id:outlet.id,commission_enabled:true,rules:[result?.rule]},outlet);
   const flexibleKey=row=>{const config=flexibleCommissionDraft(row.flexible,row,{strict:true});return config?JSON.stringify({...config,scenarios:[...config.scenarios].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)}):null;};
   if(result.rule.id!==rule.id || result.rule.version!==(existing?.version||0)+1 || typeof result.replayed!=='boolean'||flexibleKey(result.rule)!==flexibleKey(rule))throw new TypeError('Konfirmasi penyimpanan belum cocok. Periksa kembali permintaan yang sama.');
+  if(rule.flexible?.components&&(result.rule.name!==rule.name||result.rule.is_active!==rule.is_active||
+      result.rule.discount_basis!==rule.discount_basis||
+      ['staff_ids','product_ids'].some(key=>JSON.stringify([...result.rule[key]].sort())!==JSON.stringify(rule[key])))){
+    throw new TypeError('Konfirmasi grup komisi per layanan belum cocok. Muat ulang daftar sebelum melanjutkan.');
+  }
   return result;
 }
 // One recent validated report in tab memory. Do not persist staff data or

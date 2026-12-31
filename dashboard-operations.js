@@ -120,9 +120,68 @@ export function renderProductNegotiation(product){
   const config=negotiationConfig(product);
   return `<section class="ops-settings-section ops-product-negotiation"><div class="ops-setting-row"><div><h3>Harga nego</h3><p>Izinkan kasir menurunkan harga dasar produk sampai batas yang ditentukan.</p></div>${toggle('negotiation_enabled',config.enabled,'Izinkan harga nego')}</div>${input('Maksimal penurunan harga (%)','max_negotiation_percent',config.maxPercent,'number','min="0" max="100" step="0.01" required')}<p class="ops-footnote" data-ops-negotiation-hint aria-live="polite">${escape(productNegotiationHint(product))}</p></section>`;
 }
+function taxScope(config){
+  const restricted=config.ppnScope==='categories';
+  const categories=(state.data.categories||[]).filter(c=>c.outlet_id===state.outlet.id&&c.deleted_at==null&&typeof c.name==='string'&&c.name.trim());
+  const selected=new Set(restricted&&Array.isArray(config.ppnCategories)?config.ppnCategories:[]);
+  const counts=new Map();
+  for(const product of state.data.products||[]){
+    if(product.outlet_id===state.outlet.id&&product.deleted_at==null)counts.set(product.category,(counts.get(product.category)||0)+1);
+  }
+  const count=categories.filter(c=>selected.has(c.name)).length;
+  const choices=categories.map(({name})=>`<label class="ops-tax-choice"><input type="checkbox" name="ppnCategories" value="${escape(name)}" ${selected.has(name)?'checked':''}><span>${escape(name)}</span><small>${counts.get(name)||0} produk</small></label>`).join('');
+  return `<fieldset class="ops-tax-scope">
+    <legend>Produk yang dikenai pajak</legend>
+    <div class="ops-tax-options">
+      <label><input type="radio" name="ppnScope" value="all" ${!restricted?'checked':''}>Semua produk</label>
+      <label><input type="radio" name="ppnScope" value="categories" ${restricted?'checked':''} aria-controls="ops-tax-picker">Kategori tertentu</label>
+    </div>
+    <div id="ops-tax-picker" ${restricted?'':'hidden'}>
+      <p>Centang kategori yang dikenai pajak. Produk lain, termasuk produk tanpa kategori atau dalam kategori baru, tetap bebas pajak.</p>
+      <p class="ops-tax-inactive" data-tax-inactive role="status" ${config.ppnActive?'hidden':''}>Pajak masih nonaktif. Aktifkan Pajak penjualan untuk menerapkan pilihan ini.</p>
+      ${restricted&&!selected.size?'<p data-tax-archived class="ops-tax-warning" role="status">Tidak ada kategori pajak yang aktif. Semua produk tetap bebas pajak sampai Anda memilih kategori atau beralih ke Semua produk.</p>':''}
+      ${selected.size>count?'<p class="ops-tax-warning" role="alert">Sebagian kategori yang pernah dipilih sudah tidak tersedia. Periksa kembali pilihan sebelum menyimpan.</p>':''}
+      ${categories.length?`<div class="ops-tax-tools"><strong data-tax-count role="status">${count} dari ${categories.length} kategori dipilih</strong>
+        ${categories.length>8?'<input type="search" class="input" placeholder="Cari kategori" aria-label="Cari kategori pajak" data-tax-search>':''}</div>
+        <div class="ops-tax-list">${choices}</div>
+        <p data-tax-no-match hidden>Kategori tidak ditemukan. Coba kata lain.</p>`:
+        '<p class="ops-tax-warning">Belum ada kategori. Buat kategori di menu Produk terlebih dahulu atau pilih Semua produk.</p>'}
+      <p class="ops-tax-warning">${icon('alert')}<span><strong>Perbarui semua kasir ke VORA 1.0.57 atau lebih baru.</strong> Versi lama bisa mengenakan pajak pada semua produk. Setelah menyimpan, muat ulang kasir web dan sinkronkan semua perangkat.</span></p>
+    </div>
+  </fieldset>`;
+}
+function updateTaxPicker(form){
+  const picker=form.querySelector('#ops-tax-picker');
+  picker.hidden=form.elements.ppnScope.value!=='categories';
+  picker.querySelector('[data-tax-inactive]').hidden=form.elements.ppnActive.checked;
+  const count=picker.querySelector('[data-tax-count]');
+  const archived=picker.querySelector('[data-tax-archived]');
+  if(archived)archived.hidden=!!picker.querySelector('input:checked');
+  if(count)count.textContent=`${picker.querySelectorAll('input:checked').length} dari ${picker.querySelectorAll('.ops-tax-choice').length} kategori dipilih`;
+}
+function filterTaxPicker(search){
+  const picker=search.closest('#ops-tax-picker');
+  const query=search.value.trim().toLocaleLowerCase('id');
+  let visible=0;
+  for(const input of picker.querySelectorAll('[name="ppnCategories"]')){
+    const match=input.value.toLocaleLowerCase('id').includes(query);
+    input.closest('label').hidden=!match;
+    if(match)visible++;
+  }
+  picker.querySelector('[data-tax-no-match]').hidden=visible>0;
+}
 function taxes(){
   const t=state.data.settings.tax_config||{},r=state.data.settings.rounding_config||{};
-  return `${title('Pajak & biaya layanan','Pengaturan memakai perhitungan yang sama dengan aplikasi VORA POS.')}<form data-ops-settings-form="tax"><div class="ops-setting-row"><div><h3>Pajak penjualan</h3><p>Tambahkan pajak pada transaksi sesuai konfigurasi.</p></div>${toggle('ppnActive',t.ppnActive,'Aktifkan pajak')}</div><div class="ops-form-grid">${input('Tarif pajak (%)','ppnRate',t.ppnRate??0,'number','min="0" max="100" step="0.01" required')}<label class="field ops-field"><span>Perhitungan</span><select class="input" name="isInclusive"><option value="false" ${!t.isInclusive?'selected':''}>Di luar harga (eksklusif)</option><option value="true" ${t.isInclusive?'selected':''}>Termasuk harga (inklusif)</option></select></label></div><div class="ops-setting-row divided"><div><h3>Biaya layanan</h3><p>Tambahkan biaya pelayanan.</p></div>${toggle('serviceActive',t.serviceActive,'Aktifkan layanan')}</div>${input('Tarif layanan (%)','serviceRate',t.serviceRate??0,'number','min="0" max="100" step="0.01" required')}<div class="ops-setting-row divided"><div><h3>Biaya layanan dikenakan pajak</h3><p>Pajak dihitung dari subtotal + biaya layanan.</p></div>${toggle('serviceTaxable',t.serviceTaxable,'Pajak biaya layanan')}</div><div class="ops-note">${icon('info')}Perubahan berlaku pada transaksi baru setelah kasir menyinkronkan pengaturan.</div>${footer()}</form>
+  return `${title('Pajak & biaya layanan','Atur tarif dan pilih produk yang dikenai pajak di outlet ini.')}
+    <form data-ops-settings-form="tax">
+      <div class="ops-setting-row"><div><h3>Pajak penjualan</h3><p>Dasar pajak memakai harga jual beserta ekstra sebelum potongan promo.</p></div>${toggle('ppnActive',t.ppnActive,'Aktifkan pajak')}</div>
+      <div class="ops-form-grid">${input('Tarif pajak (%)','ppnRate',t.ppnRate??0,'number','min="0" max="100" step="0.01" required')}<label class="field ops-field"><span>Perhitungan</span><select class="input" name="isInclusive"><option value="false" ${!t.isInclusive?'selected':''}>Di luar harga (eksklusif)</option><option value="true" ${t.isInclusive?'selected':''}>Termasuk harga (inklusif)</option></select></label></div>
+      ${taxScope(t)}
+      <div class="ops-setting-row divided"><div><h3>Biaya layanan</h3><p>Tarif layanan tetap berlaku untuk semua produk, termasuk produk bebas pajak.</p></div>${toggle('serviceActive',t.serviceActive,'Aktifkan layanan')}</div>
+      ${input('Tarif layanan (%)','serviceRate',t.serviceRate??0,'number','min="0" max="100" step="0.01" required')}
+      <div class="ops-setting-row divided"><div><h3>Biaya layanan dikenakan pajak</h3><p>Pajak atas biaya layanan mengikuti proporsi nilai produk kena pajak dalam pesanan.</p></div>${toggle('serviceTaxable',t.serviceTaxable,'Pajak biaya layanan')}</div>
+      <div class="ops-note">${icon('info')}Perubahan berlaku pada transaksi baru setelah kasir menyinkronkan pengaturan.</div>${footer()}
+    </form>
     <section class="ops-settings-section">${title('Pembulatan total','Atur pembulatan tunai dan nontunai secara terpisah.')}<form data-ops-settings-form="rounding"><div class="ops-setting-row"><div><h3>Pembayaran tunai</h3><p>Bulatkan total untuk mempermudah kembalian.</p></div>${toggle('cashActive',r.cashActive,'Aktifkan pembulatan tunai')}</div>${roundingSelect('cashMultiplier',r.cashMultiplier)}<div class="ops-setting-row divided"><div><h3>Pembayaran nontunai</h3><p>Pembulatan untuk pembayaran digital atau kartu.</p></div>${toggle('nonCashActive',r.nonCashActive,'Aktifkan pembulatan nontunai')}</div>${roundingSelect('nonCashMultiplier',r.nonCashMultiplier)}<div class="ops-note">${icon('info')}Total dibulatkan ke kelipatan terdekat, sama seperti aplikasi kasir. Contoh Rp12.260 menjadi Rp12.300 dengan pembulatan Rp100. Simpan bagian ini terpisah dari pajak dan biaya layanan.</div>${footer()}</form></section>`;
 }
 function payments(){const list=state.data.settings.payment_methods||[];return `${title('Metode pembayaran','Kelompokkan metode sesuai bank dan penyedia pembayaran outlet.')}<div class="ops-settings-toolbar"><span>${list.length} metode nontunai</span>${button('Tambah metode','add-payment','primary','plus')}</div><div class="ops-cash-row"><span class="ops-metric-icon">${icon('wallet')}</span><div><h3>Tunai</h3><p>Selalu tersedia di aplikasi kasir.</p></div>${pill('Aktif','green')}</div><div class="ops-payment-groups">${PAYMENT_TYPES.map(type=>{const methods=list.filter(m=>m.type===type);return `<section class="ops-payment-group"><header><div><span class="ops-payment-group-icon">${icon(type==='QRIS'?'qr':'wallet')}</span><h3>${escape(type)}</h3><small>${methods.length} metode</small></div><button class="ops-text-button" data-ops="add-payment" data-group="${escape(type)}">${icon('plus')}Tambah</button></header>${methods.length?methods.map(m=>`<div class="ops-payment-child"><span class="ops-payment-branch"></span><div><strong>${escape(m.name)}</strong><small>Biaya pelanggan ${Number(m.customer_mdr)||0}% · merchant ${Number(m.merchant_mdr)||0}%</small></div>${pill(m.is_active?'Aktif':'Nonaktif',m.is_active?'green':'neutral')}<button class="ops-text-button" data-ops="edit-payment" data-id="${escape(m.id)}">${icon('edit')}Ubah</button></div>`).join(''):'<p class="ops-payment-empty">Belum ada metode pada kelompok ini.</p>'}</section>`;}).join('')}</div><div class="ops-note">${icon('info')}Metode ini mencatat pilihan pembayaran kasir. Menambahkan QRIS atau bank tidak otomatis menghubungkan penyedia pembayaran.</div>`;}
@@ -388,14 +447,37 @@ export function bindOperations(container,api){
   }
   async function saveSettings(form,event){event.preventDefault();if(!form.reportValidity())return;const fields=new FormData(form),kind=form.dataset.opsSettingsForm;let changes,field;
     if(kind==='business'){field='profile_data';changes={businessName:fields.get('businessName').trim(),address:fields.get('address').trim(),phone:fields.get('phone').trim(),email:fields.get('email').trim(),wifiPassword:fields.get('wifiPassword'),timezone:fields.get('timezone'),registerCloseSchedule:{enabled:fields.get('registerCloseEnabled')==='on',time:fields.get('registerCloseTime')}};if(logoDraft)changes.logoUri=logoDraft;}
-    if(kind==='tax'){field='tax_config';changes={ppnActive:fields.get('ppnActive')==='on',ppnRate:Number(fields.get('ppnRate')),serviceActive:fields.get('serviceActive')==='on',serviceRate:Number(fields.get('serviceRate')),serviceTaxable:fields.get('serviceTaxable')==='on',isInclusive:fields.get('isInclusive')==='true'};}
+    if(kind==='tax'){
+      field='tax_config';
+      const baseline=api.data.settings.tax_config||{};
+      const scope=fields.get('ppnScope');
+      const names=scope==='categories'?fields.getAll('ppnCategories'):[];
+      const archived=baseline.ppnScope==='categories'&&Array.isArray(baseline.ppnCategories)&&!baseline.ppnCategories.length;
+      if(scope==='categories'&&!names.length&&(!archived||(!baseline.ppnActive&&fields.get('ppnActive')==='on'))){
+        inlineError(form,new Error('Pilih minimal satu kategori pajak atau gunakan Semua produk.'));
+        form.querySelector('[name="ppnCategories"],[name="ppnScope"][value="categories"]').focus();
+        return;
+      }
+      changes={ppnActive:fields.get('ppnActive')==='on',ppnRate:Number(fields.get('ppnRate')),serviceActive:fields.get('serviceActive')==='on',serviceRate:Number(fields.get('serviceRate')),serviceTaxable:fields.get('serviceTaxable')==='on',isInclusive:fields.get('isInclusive')==='true'};
+      if(scope==='categories'||baseline.ppnScope!=null||baseline.ppnCategories!=null){
+        changes.ppnScope=scope;
+        const old=Array.isArray(baseline.ppnCategories)?baseline.ppnCategories:[];
+        const selection=new Set(names);
+        if(old.length!==names.length||old.some(name=>!selection.has(name))||scope!==baseline.ppnScope)changes.ppnCategories=names;
+      }
+    }
     if(kind==='rounding'){field='rounding_config';changes={cashActive:fields.get('cashActive')==='on',cashMultiplier:Number(fields.get('cashMultiplier')),nonCashActive:fields.get('nonCashActive')==='on',nonCashMultiplier:Number(fields.get('nonCashMultiplier'))};}
     if(kind==='receipt'){field='receipt_data';changes=Object.fromEntries(Object.keys(receiptDefaults).map(key=>[key,state.receipt[key]]));}
     if(field){const baseline=api.data.settings[field]||{};changes=Object.fromEntries(Object.entries(changes).filter(([key,value])=>JSON.stringify(value)!==JSON.stringify(baseline[key])));if(!Object.keys(changes).length){toast('Tidak ada perubahan untuk disimpan.');return;}await mutate(form,()=>patchSettings(...context(),field,changes,api.signal,baseline),'Pengaturan berhasil disimpan.',{close:false});}
   }
+  container.addEventListener('keydown',event=>{
+    if(event.key==='Enter'&&event.target.matches('[data-tax-search]'))event.preventDefault();
+  },{signal:abortController.signal});
   container.addEventListener('input',event=>{if(!current())return;const el=event.target;if(el.matches('[data-ops-search]')){state.search=el.value;state.page=0;container.querySelector('[data-ops-products]').innerHTML=productRows();container.querySelector('[data-ops-count]').textContent=`${filtered().length} dari ${api.data.products.length} produk`;container.querySelector('[data-ops-pagination]').innerHTML=pagination();}
+    if(el.matches('[data-tax-search]'))filterTaxPicker(el);
     if(el.matches('[data-ops-receipt]')){const key=el.dataset.opsReceipt;if(key==='footer')state.receipt.footer=el.value;else state.receipt[key]=el.checked;container.querySelector('[data-ops-receipt-preview]').innerHTML=receiptPreview();}}, {signal:abortController.signal});
   container.addEventListener('change',event=>{if(!current())return;const el=event.target;if(el.matches('[data-ops-category]')){state.category=el.value;state.page=0;container.querySelector('[data-ops-products]').innerHTML=productRows();container.querySelector('[data-ops-count]').textContent=`${filtered().length} dari ${api.data.products.length} produk`;container.querySelector('[data-ops-pagination]').innerHTML=pagination();}
+    if(el.matches('[name=ppnScope],[name=ppnCategories],[name=ppnActive]'))updateTaxPicker(el.form);
     if(el.matches('[data-ops-paper]')){state.paper=el.value;container.querySelector('[data-ops-receipt-preview]').innerHTML=receiptPreview();}
     if(el.matches('[data-ops-logo]')){const file=el.files?.[0];if(!file||busy)return;const form=el.closest('form');busy=true;el.disabled=true;const label=form.querySelector('[data-ops-logo-state]');label.textContent='Mengunggah logo…';void uploadLogo(...context(),file,api.signal).then(url=>{guard();logoDraft=url;label.textContent='Logo diunggah. Tekan Simpan perubahan untuk memakainya.';}).catch(error=>{if(current()){label.textContent='Logo belum berhasil diunggah.';inlineError(form,error);}}).finally(()=>{busy=false;el.disabled=false;});}}, {signal:abortController.signal});
   container.addEventListener('submit',event=>{if(event.target.matches('[data-ops-settings-form]'))void saveSettings(event.target,event);},{signal:abortController.signal});

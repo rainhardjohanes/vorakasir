@@ -1,6 +1,7 @@
 import { baseQuantityFromUnitSnapshot } from '/dashboard-multi-unit-core.js';
 import { readCostReturn, readInventoryItemCost, readReceiptCost } from '/dashboard-lib-paymentCost.js';
 import { verifiedSaleRefund } from '/dashboard-sales-refund-amount.js';
+import { categoryTaxBalance } from '/dashboard-lib-refundReports.js';
 import { receiptLineTotal, isImportedHistory } from '/dashboard-lib-importedHistory.js';
 
 const numeric = value => (typeof value === 'number' || typeof value === 'string' && value.trim()) && Number.isFinite(Number(value)) && Number(value) >= 0 ? Number(value) : null;
@@ -83,8 +84,11 @@ function readLines(sale, logs) {
   const components = ['total', 'subtotal', 'discount', 'service', 'tax', 'payment_surcharge'];
   if (!lines.length || lines.length < items.length || refunded === null || components.some(key => numeric(sale[key]) === null)) return lines;
   const total = Number(sale.total), remaining = total - refunded;
-  const share = total > 0 ? remaining / total : 1;
-  const revenue = remaining - ['service','tax','payment_surcharge'].reduce((sum, key) => sum + Math.round(Number(sale[key]) * share), 0);
+  const balance = categoryTaxBalance(sale, refunded);
+  if (balance?.tax === null) return lines;
+  const share = balance?.kept ?? (total > 0 ? remaining / total : 1);
+  const tax = balance?.tax ?? Math.round(Number(sale.tax) * share);
+  const revenue = remaining - tax - Math.round(Number(sale.service) * share) - Math.round(Number(sale.payment_surcharge) * share);
   const recorded = lines.reduce((sum, row) => add(sum, row.recordedAmount), 0);
   if (recorded !== Number(sale.subtotal) || lines.some(row => row.amount === null)) return lines;
   if (new Set(lines.map(row => row.key)).size === 1) {

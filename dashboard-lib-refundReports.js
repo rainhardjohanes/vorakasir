@@ -1,3 +1,4 @@
+import { parseInventoryDecimal } from '/dashboard-lib-inventoryV2.js';
 import { importedRefundAmount } from '/dashboard-lib-importedHistory.js';
 
 /** Refund reporting follows the date of the original sale (net-sales basis).
@@ -33,4 +34,48 @@ export function remainingLineQty(sale, index, stockOnly = false) {
 export function shiftSaleReceipts(sale, logs = []) {
   const net = netSaleAmount(sale, logs);
   return net === null ? null : net + (sale.method === 'TUNAI' ? Number(sale.refund_cash_flow_amount || 0) : 0);
+}
+
+const unknownCategoryBalance = Object.freeze({ tax: null, kept: null });
+
+/**
+ * Mixed receipts carry the tax allocated to each paid line. Refunds reverse
+ * the cumulative allocation for that line, even after rates/categories change.
+ * null selects the legacy path. Missing evidence on a scoped receipt must not
+ * silently shift tax from one product to another.
+ */
+export function categoryTaxBalance(sale, refund) {
+  const items = sale.cart_data ?? sale.cartData;
+  const saved = items?.[0]?._voraTaxSnapshot;
+  if (saved?.version !== 1 || saved.ppnScope !== 'categories') return null;
+  const tax = sale.tax, total = sale.total;
+  if (!Number.isSafeInteger(total) || total < 0 || !Number.isSafeInteger(tax) || tax < 0 ||
+      !Number.isSafeInteger(refund) || refund < 0 || refund > total ||
+      sale.refund_requires_review || saved.tax !== tax) return unknownCategoryBalance;
+  if (refund === total && (total > 0 || sale.status === 'REFUNDED')) return { tax: 0, kept: 0 };
+  if (!refund && sale.status === 'SUCCESS') return { tax, kept: 1 };
+  const quantities = sale.refunded_quantities;
+  if (!Array.isArray(items) || !Array.isArray(saved.lineTax) || saved.lineTax.length !== items.length ||
+      !quantities || typeof quantities !== 'object' ||
+      Object.keys(quantities).some(key => !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= items.length)) return unknownCategoryBalance;
+  let allocated = 0, returned = 0, hasReturned = false;
+  for (let index = 0; index < items.length; index++) {
+    const lineTax = saved.lineTax[index], item = items[index];
+    if (!item || !Number.isSafeInteger(lineTax) || lineTax < 0 || (lineTax > 0 && item.price < 0)) return unknownCategoryBalance;
+    allocated += lineTax;
+    if (!Number.isSafeInteger(allocated) || allocated > tax) return unknownCategoryBalance;
+    if (quantities[index] === undefined || quantities[index] === 0) continue;
+    try {
+      const qty = parseInventoryDecimal(String(item.qty), { positive: true });
+      const refunded = parseInventoryDecimal(String(quantities[index]), { signed: false });
+      if (refunded > qty || (item.price < 0 && refunded > 0n)) return unknownCategoryBalance;
+      hasReturned ||= refunded > 0n;
+      returned += Number((2n * BigInt(lineTax) * refunded + qty) / (2n * qty));
+    } catch { return unknownCategoryBalance; }
+  }
+  if (allocated !== tax || !hasReturned) return unknownCategoryBalance;
+  // Service and surcharge are allocated over the non-tax part of the receipt.
+  const principal = total - tax;
+  const kept = principal > 0 ? (principal - refund + returned) / principal : total ? (total - refund) / total : 1;
+  return { tax: tax - returned, kept: Math.max(0, Math.min(1, kept)) };
 }

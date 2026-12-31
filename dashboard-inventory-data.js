@@ -91,17 +91,17 @@ export function canManageInventory(data){
 export async function loadInventoryWorkspace(client,user,outlet,signal,filters={}){
  await verifyOwner(client,user,outlet,signal);
  const features=await loadOutletFeatures(client,outlet,signal);
- const shell={outletId:outlet.id,featureOwnerId:user.id,settings:{outlet_id:outlet.id},history:null,products:[],extras:[]};
+ const shell={outletId:outlet.id,featureOwnerId:user.id,features,settings:{outlet_id:outlet.id},history:null,products:[],extras:[]};
  const locked={...shell,inventory:{outlet_id:outlet.id,supported:false,premiumRequired:true}};
  // A restored session or stale deep link must not load the previous owner's catalog.
  if(!premium(features))return locked;
  const inventory=await readInventorySetup(client,outlet,signal);
- const workspace={...shell,features,inventory};
+ const workspace={...shell,inventory};
  if(!canManageInventory(workspace))return inventory.capability?.inventory_activation_v1===false?locked:
   {...shell,inventory:{outlet_id:outlet.id,supported:false}};
  if(!inventory.capability.full_inventory)return workspace;
  const legacy=await loadOperations(client,user,outlet,signal,{inventory});
- if(!canManageInventory({...legacy,inventory}))return locked;
+ if(!canManageInventory({...legacy,inventory}))return {...locked,features:legacy.features};
  const history=inventoryNeedsHistory(filters.tab)?await loadInventoryHistory(client,user,outlet,filters,signal,legacy.settings.profile_data):null;
  return {...legacy,inventory:{...inventory,extra_groups:legacy.extras,legacy_products:legacy.products},history};
 }

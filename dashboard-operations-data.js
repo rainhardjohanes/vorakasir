@@ -59,7 +59,14 @@ export async function loadOutletFeatures(client, outlet, signal) {
   try {
     const data = await result(client.rpc('vora_outlet_entitlements', {p_outlet_id:outlet.id}), signal);
     if (!data || data.outlet_id !== outlet.id || !['starter','premium'].includes(data.tier) || !Number.isSafeInteger(data.version)) return {special_pricing:false,staff_commissions:false};
-    return {subscription_active:data.subscription_active===true,special_pricing:data.features?.special_pricing===true,staff_commissions:data.pilot_enabled===true&&data.features?.staff_commissions===true,pilot_enabled:data.pilot_enabled===true,tier:data.tier,source:data.source,version:data.version};
+    // Missing or malformed commission fields cannot confirm either access or an upgrade.
+    const active=data.subscription_active===true, pilot=data.pilot_enabled===true;
+    const allowed=pilot&&active&&data.tier==='premium';
+    const verified=typeof data.subscription_active==='boolean'&&typeof data.pilot_enabled==='boolean'&&
+      data.version>=0&&data.features?.staff_commissions===allowed;
+    return {subscription_active:active,special_pricing:data.features?.special_pricing===true,
+      commission_verified:verified,staff_commissions:verified&&allowed,pilot_enabled:pilot,
+      tier:data.tier,source:data.source,version:data.version};
   } catch (error) {
     abort(signal); if(error?.name==='AbortError')throw error;
     // Compatibility with the separately deployed private-pricing server only.

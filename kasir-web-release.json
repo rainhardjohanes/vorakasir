@@ -1,7 +1,7 @@
 {
   "app": "VORA POS",
   "version": "1.0.53",
-  "generatedAt": "2026-12-31T09:25:50.219Z",
+  "generatedAt": "2027-01-02T01:49:29.731Z",
   "basePath": "/kasir",
   "backend": "https://pjycdyrwdcjhxmdjzxto.supabase.co",
   "routes": [
@@ -24,25 +24,25 @@
   ],
   "javascript": [
     {
-      "path": "_expo/static/js/web/entry-d0e485babe20f6d8c85f3426b6544029.js",
-      "sha256": "d0e485babe20f6d8c85f3426b6544029b7db1f152de47fc868336edba68830da"
+      "path": "_expo/static/js/web/entry-4f3feb2f4365fc38b8049eda9a80df58.js",
+      "sha256": "4f3feb2f4365fc38b8049eda9a80df58bd888b5e23ef43552e722eebbaf84272"
     },
     {
       "path": "_expo/static/js/web/index-99ac97d343619a66461930336d16e935.js",
       "sha256": "eb252cd7c4186a6dc52131ef1b590662c9ec43b7c949bd2539ea74a08b570c9d"
     },
     {
-      "path": "_expo/static/js/web/offline-register-4c291c4f0667531a816e035b572f1987.js",
-      "sha256": "4c291c4f0667531a816e035b572f19872357ec96ba37ac09b3b80c97eb1f91b2"
+      "path": "_expo/static/js/web/offline-register-bab7c8fa565a355cf5553ea28c84ddb5.js",
+      "sha256": "bab7c8fa565a355cf5553ea28c84ddb5d3d81d9c20f296f9b87a89493e03d540"
     },
     {
       "path": "offline-worker.js",
-      "sha256": "6fcf37a373bdac4b59b374ee0a41111032e35581da81d3daefe795f5ac91bbc8"
+      "sha256": "120b4faa6229f5da17b0ed133c771041e7b3b3904c6e17853535b792984ea4b5"
     }
   ],
   "alignedNativeVersionCode": 54,
   "inventoryMode": "legacy",
   "enterpriseRecipesPublished": false,
-  "webFeatureRevision": "category-tax-commission-2026-12-31",
-  "sourceManifestSHA256": "91dad24b4c7314b6845f5e136456ac4b3b57c3410651a958c471d82cf042b148"
+  "webFeatureRevision": "panca-receipt-offline-2027-01-02",
+  "sourceManifestSHA256": "3ba29351005966ef479c159265950915304863abba53ed83f27b9263101f56b6"
 }

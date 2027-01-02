@@ -1,12 +1,12 @@
 // Generated with the public export. Cache writes occur only during installation,
 // after verifying exact release bytes. All session and business traffic stays online.
 const assets = {
-  "/kasir/+not-found.html": "dfee703c1f2eed2031f9b91c4ef5670f7d52ca11df0261b7f4c9136708bc4c14",
+  "/kasir/+not-found.html": "ec9df770ebaa5f2808f543eadbac05984123113d298e44121990d4da2777d1fc",
   "/kasir/_expo/.routes.json": "18234e6b8c5aee837883245f400d379f3f9686f1396b7d90d7ebcdad76c51d47",
-  "/kasir/_expo/static/js/web/entry-d0e485babe20f6d8c85f3426b6544029.js": "d0e485babe20f6d8c85f3426b6544029b7db1f152de47fc868336edba68830da",
+  "/kasir/_expo/static/js/web/entry-4f3feb2f4365fc38b8049eda9a80df58.js": "4f3feb2f4365fc38b8049eda9a80df58bd888b5e23ef43552e722eebbaf84272",
   "/kasir/_expo/static/js/web/index-99ac97d343619a66461930336d16e935.js": "eb252cd7c4186a6dc52131ef1b590662c9ec43b7c949bd2539ea74a08b570c9d",
-  "/kasir/_expo/static/js/web/offline-register-4c291c4f0667531a816e035b572f1987.js": "4c291c4f0667531a816e035b572f19872357ec96ba37ac09b3b80c97eb1f91b2",
-  "/kasir/_sitemap.html": "dfee703c1f2eed2031f9b91c4ef5670f7d52ca11df0261b7f4c9136708bc4c14",
+  "/kasir/_expo/static/js/web/offline-register-bab7c8fa565a355cf5553ea28c84ddb5.js": "bab7c8fa565a355cf5553ea28c84ddb5d3d81d9c20f296f9b87a89493e03d540",
+  "/kasir/_sitemap.html": "ec9df770ebaa5f2808f543eadbac05984123113d298e44121990d4da2777d1fc",
   "/kasir/assets/assets/images/vora-logo-transparent.d7cd054dc9159f2788f123e1e310a242.png": "687f75ee87150f4b46dca28510e733fcb895f190f73de4f151691c2c669f996a",
   "/kasir/assets/node_modules/@expo-google-fonts/material-symbols/400Regular/MaterialSymbols_400Regular.2b81756ebf253c05d4eb3235002630b9.ttf": "53e4f7bd9f6ee6bbd8d428f2cb38a0e0036f1afa0d9731cf18eac75f6b59fca3",
   "/kasir/assets/node_modules/expo-router/assets/arrow_down.017bc6ba3fc25503e5eb5e53826d48a8.png": "6deca32b56b97fa1fa87facd6996b46cc45190a553400e7febdf1d2093099b57",
@@ -27,21 +27,21 @@ const assets = {
   "/kasir/assets/node_modules/expo-router/assets/react-navigation/elements/search-icon.286d67d3f74808a60a78d3ebf1a5fb57.png": "5d075e0c287c4f4441b5b5c8fc7ea5cd27c11bb617ecea09755955bcb1889083",
   "/kasir/assets/node_modules/expo-router/assets/sitemap.412dd9275b6b48ad28f5e3d81bb1f626.png": "acf691957a3bcce7d195856dce98a5cf14dce10bea28aa5c10b3550c078e23b5",
   "/kasir/assets/node_modules/expo-router/assets/unmatched.20e71bdf79e3a97bf55fd9e164041578.png": "efc79da3c4c97dfb1571bff6202958ab0529c5aa31e8392600578b3e359d1447",
-  "/kasir/attendance.html": "481b815998b0972dadc426ddea2f83608671501a1f495c4f935a66dd2dab9511",
-  "/kasir/expenses.html": "481b815998b0972dadc426ddea2f83608671501a1f495c4f935a66dd2dab9511",
+  "/kasir/attendance.html": "bc05a00ff3a33ff097bda8106b45c299b728554abe04ae97057f18b9c8a26608",
+  "/kasir/expenses.html": "bc05a00ff3a33ff097bda8106b45c299b728554abe04ae97057f18b9c8a26608",
   "/kasir/favicon.ico": "29249985e929c07492999b4576e37bc8cf8187d9ce40eb300ca0797d378a4dda",
-  "/kasir/guide.html": "481b815998b0972dadc426ddea2f83608671501a1f495c4f935a66dd2dab9511",
-  "/kasir/index.html": "481b815998b0972dadc426ddea2f83608671501a1f495c4f935a66dd2dab9511",
-  "/kasir/inventory.html": "481b815998b0972dadc426ddea2f83608671501a1f495c4f935a66dd2dab9511",
-  "/kasir/orders.html": "481b815998b0972dadc426ddea2f83608671501a1f495c4f935a66dd2dab9511",
-  "/kasir/payment.html": "481b815998b0972dadc426ddea2f83608671501a1f495c4f935a66dd2dab9511",
-  "/kasir/pos.html": "481b815998b0972dadc426ddea2f83608671501a1f495c4f935a66dd2dab9511",
-  "/kasir/reports.html": "481b815998b0972dadc426ddea2f83608671501a1f495c4f935a66dd2dab9511",
-  "/kasir/sales.html": "481b815998b0972dadc426ddea2f83608671501a1f495c4f935a66dd2dab9511",
-  "/kasir/settings.html": "481b815998b0972dadc426ddea2f83608671501a1f495c4f935a66dd2dab9511",
-  "/kasir/setup-outlet.html": "e9d11e5472aa8a0a58ba9a8e3eae129265ee2511464f15b2ff32663b335bed2f",
-  "/kasir/staff.html": "d972ea8f73ac4b6daa8cda7f902fb0db0bf8c64b5fc6a04836c368f8021650de",
-  "/kasir/success.html": "d972ea8f73ac4b6daa8cda7f902fb0db0bf8c64b5fc6a04836c368f8021650de"
+  "/kasir/guide.html": "bc05a00ff3a33ff097bda8106b45c299b728554abe04ae97057f18b9c8a26608",
+  "/kasir/index.html": "bc05a00ff3a33ff097bda8106b45c299b728554abe04ae97057f18b9c8a26608",
+  "/kasir/inventory.html": "bc05a00ff3a33ff097bda8106b45c299b728554abe04ae97057f18b9c8a26608",
+  "/kasir/orders.html": "bc05a00ff3a33ff097bda8106b45c299b728554abe04ae97057f18b9c8a26608",
+  "/kasir/payment.html": "bc05a00ff3a33ff097bda8106b45c299b728554abe04ae97057f18b9c8a26608",
+  "/kasir/pos.html": "bc05a00ff3a33ff097bda8106b45c299b728554abe04ae97057f18b9c8a26608",
+  "/kasir/reports.html": "bc05a00ff3a33ff097bda8106b45c299b728554abe04ae97057f18b9c8a26608",
+  "/kasir/sales.html": "bc05a00ff3a33ff097bda8106b45c299b728554abe04ae97057f18b9c8a26608",
+  "/kasir/settings.html": "bc05a00ff3a33ff097bda8106b45c299b728554abe04ae97057f18b9c8a26608",
+  "/kasir/setup-outlet.html": "df8010f8c6775953130f4b3a5af5cdce6c51858c26a5b923279782c5cfc73f77",
+  "/kasir/staff.html": "3a1118da255e8bea6872bf7c531a8c4468670701b39dbe529324eb2de67b048a",
+  "/kasir/success.html": "3a1118da255e8bea6872bf7c531a8c4468670701b39dbe529324eb2de67b048a"
 };
 const routes = {
   "/kasir/+not-found.html": "/kasir/+not-found.html",
@@ -93,13 +93,15 @@ const routes = {
   "/kasir/success/": "/kasir/success.html",
   "/kasir/success": "/kasir/success.html"
 };
-const prefix = 'vora-public-kasir-shell:';
-const cacheName = prefix + '36a0731519de0293d2000d03d6392b3c';
+const base = "/kasir";
+const prefix = base === '/kasir' ? 'vora-public-kasir-shell:' : 'vora-public-panca-shell:';
+const cacheName = prefix + '839157129d2ec8a8dc7a68b6bb9e586d';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(cacheName);
-    for (const [pathname, expected] of Object.entries(assets)) {
+    const files = Object.entries(assets);
+    async function store([pathname, expected]) {
       const request = new Request(new URL(pathname, self.location.origin), { credentials: 'omit', cache: 'reload', redirect: 'error', referrerPolicy: 'no-referrer' });
       const response = await fetch(request);
       if (response.status !== 200 || response.type !== 'basic' || response.redirected) throw new Error('Invalid cashier release response');
@@ -108,6 +110,9 @@ self.addEventListener('install', event => {
       const actual = Array.from(digest, value => value.toString(16).padStart(2, '0')).join('');
       if (actual !== expected) throw new Error('Invalid cashier release checksum');
       await cache.put(request, response);
+    }
+    for (let i = 0; i < files.length; i += 4) {
+      await Promise.all(files.slice(i, i+4).map(store));
     }
   })());
 });
@@ -122,7 +127,7 @@ self.addEventListener('activate', event => {
 // Checkout redirects to this URL after the durable write. Only its static shell
 // is used as a fallback. The URL, parameters and live response are never cached.
 function isSaleConfirmation(url) {
-  if (url.pathname !== '/kasir/success' && url.pathname !== '/kasir/success/') return false;
+  if (url.pathname !== base + '/success' && url.pathname !== base + '/success/') return false;
   const params = url.searchParams;
   return [...params].length === 4 &&
     /^INV-[a-f0-9-]{36}$/i.test(params.get('saleId') || '') &&
@@ -140,7 +145,20 @@ self.addEventListener('fetch', event => {
   const route = routes[url.pathname];
   if (request.mode === 'navigate' && route) {
     event.respondWith((async () => {
-      const fallback = () => caches.match(route, { cacheName });
+      const fallback = async () => {
+        // Mirror the device's online route only. Session checks stay inside the app.
+        if (base === '/kasir' && self.cookieStore) {
+          try {
+            const pref = await self.cookieStore.get('vora_pos_unit_outlet');
+            if (pref?.value === 'pancajaya') {
+              const target = new URL(request.url);
+              target.pathname = '/kasir/pancajaya' + url.pathname.slice(base.length);
+              return Response.redirect(target.href, 307);
+            }
+          } catch { /* A direct bookmark still works without the Cookie Store API. */ }
+        }
+        return caches.match(route, { cacheName });
+      };
       try {
         const response = await fetch(request);
         if (response.status < 500 || response.redirected || response.type === 'opaqueredirect') return response;

@@ -4766,20 +4766,158 @@
           "value": "camera=(self), microphone=(), geolocation=()"
         }
       ]
+    },
+    {
+      "source": "/kasir/pancajaya/offline-worker.js",
+      "headers": [
+        {
+          "key": "Service-Worker-Allowed",
+          "value": "/kasir/pancajaya"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/kasir-pancajaya-offline-worker.js",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'sha256-67fhrP0+BkBqmgGGXTtgiVO/9EQs3QruYNU/7fnRkI8='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://pjycdyrwdcjhxmdjzxto.supabase.co wss://pjycdyrwdcjhxmdjzxto.supabase.co blob: data:; img-src 'self' data: blob: https://pjycdyrwdcjhxmdjzxto.supabase.co; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/kasir-_expo-static-js-web-entry-4f3feb2f4365fc38b8049eda9a80df58.js",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'sha256-67fhrP0+BkBqmgGGXTtgiVO/9EQs3QruYNU/7fnRkI8='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://pjycdyrwdcjhxmdjzxto.supabase.co wss://pjycdyrwdcjhxmdjzxto.supabase.co blob: data:; img-src 'self' data: blob: https://pjycdyrwdcjhxmdjzxto.supabase.co; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/kasir-_expo-static-js-web-offline-register-bab7c8fa565a355cf5553ea28c84ddb5.js",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'sha256-67fhrP0+BkBqmgGGXTtgiVO/9EQs3QruYNU/7fnRkI8='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://pjycdyrwdcjhxmdjzxto.supabase.co wss://pjycdyrwdcjhxmdjzxto.supabase.co blob: data:; img-src 'self' data: blob: https://pjycdyrwdcjhxmdjzxto.supabase.co; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/kasir-pancajaya-_expo-static-js-web-entry-49d3fdc42143ed3709858b68621c297e.js",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'sha256-67fhrP0+BkBqmgGGXTtgiVO/9EQs3QruYNU/7fnRkI8='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://pjycdyrwdcjhxmdjzxto.supabase.co wss://pjycdyrwdcjhxmdjzxto.supabase.co blob: data:; img-src 'self' data: blob: https://pjycdyrwdcjhxmdjzxto.supabase.co; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/kasir-pancajaya-_expo-static-js-web-offline-register-4f7e7a2c041b92d2abd5ee8966d01c6a.js",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self' 'sha256-67fhrP0+BkBqmgGGXTtgiVO/9EQs3QruYNU/7fnRkI8='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://pjycdyrwdcjhxmdjzxto.supabase.co wss://pjycdyrwdcjhxmdjzxto.supabase.co blob: data:; img-src 'self' data: blob: https://pjycdyrwdcjhxmdjzxto.supabase.co; font-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), microphone=(), geolocation=()"
+        }
+      ]
     }
   ],
   "rewrites": [
     {
       "source": "/kasir/pancajaya/\\+not-found.html",
-      "destination": "/kasir-pancajaya-page-256ed307cdbfc8ff96ff.html"
+      "destination": "/kasir-pancajaya-page-71d1130e83ce105efd19.html"
     },
     {
       "source": "/kasir/pancajaya/\\+not-found",
-      "destination": "/kasir-pancajaya-page-256ed307cdbfc8ff96ff.html"
+      "destination": "/kasir-pancajaya-page-71d1130e83ce105efd19.html"
     },
     {
       "source": "/kasir/pancajaya/\\+not-found/",
-      "destination": "/kasir-pancajaya-page-256ed307cdbfc8ff96ff.html"
+      "destination": "/kasir-pancajaya-page-71d1130e83ce105efd19.html"
     },
     {
       "source": "/kasir/pancajaya/_expo/.routes.json",
@@ -4795,15 +4933,15 @@
     },
     {
       "source": "/kasir/pancajaya/_sitemap.html",
-      "destination": "/kasir-pancajaya-page-256ed307cdbfc8ff96ff.html"
+      "destination": "/kasir-pancajaya-page-71d1130e83ce105efd19.html"
     },
     {
       "source": "/kasir/pancajaya/_sitemap",
-      "destination": "/kasir-pancajaya-page-256ed307cdbfc8ff96ff.html"
+      "destination": "/kasir-pancajaya-page-71d1130e83ce105efd19.html"
     },
     {
       "source": "/kasir/pancajaya/_sitemap/",
-      "destination": "/kasir-pancajaya-page-256ed307cdbfc8ff96ff.html"
+      "destination": "/kasir-pancajaya-page-71d1130e83ce105efd19.html"
     },
     {
       "source": "/kasir/pancajaya/assets/______.codex/visualizations/2026/09/12/01a094df-1ed6-7491-8666-750a6eacb9c2/outputs/vora-receipt-logo-2026-12-01/android-source/node_modules/@expo-google-fonts/material-symbols/400Regular/MaterialSymbols_400Regular.2b81756ebf253c05d4eb3235002630b9.ttf",
@@ -4887,27 +5025,27 @@
     },
     {
       "source": "/kasir/pancajaya/attendance.html",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/attendance",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/attendance/",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/expenses.html",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/expenses",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/expenses/",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/favicon.ico",
@@ -4915,151 +5053,151 @@
     },
     {
       "source": "/kasir/pancajaya/guide.html",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/guide",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/guide/",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/index.html",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/inventory.html",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/inventory",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/inventory/",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/orders.html",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/orders",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/orders/",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/payment.html",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/payment",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/payment/",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/pos.html",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/pos",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/pos/",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/reports.html",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/reports",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/reports/",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/sales.html",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/sales",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/sales/",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/settings.html",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/settings",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/settings/",
-      "destination": "/kasir-pancajaya-page-c3ab21fdd861c5b9160f.html"
+      "destination": "/kasir-pancajaya-page-1ae87dc77afad336e82e.html"
     },
     {
       "source": "/kasir/pancajaya/setup-outlet.html",
-      "destination": "/kasir-pancajaya-page-59db732a994e35c79cb8.html"
+      "destination": "/kasir-pancajaya-page-b9ce37d854561667af77.html"
     },
     {
       "source": "/kasir/pancajaya/setup-outlet",
-      "destination": "/kasir-pancajaya-page-59db732a994e35c79cb8.html"
+      "destination": "/kasir-pancajaya-page-b9ce37d854561667af77.html"
     },
     {
       "source": "/kasir/pancajaya/setup-outlet/",
-      "destination": "/kasir-pancajaya-page-59db732a994e35c79cb8.html"
+      "destination": "/kasir-pancajaya-page-b9ce37d854561667af77.html"
     },
     {
       "source": "/kasir/pancajaya/staff.html",
-      "destination": "/kasir-pancajaya-page-db9578c9378e017f01c5.html"
+      "destination": "/kasir-pancajaya-page-892132c316a563dfe8ce.html"
     },
     {
       "source": "/kasir/pancajaya/staff",
-      "destination": "/kasir-pancajaya-page-db9578c9378e017f01c5.html"
+      "destination": "/kasir-pancajaya-page-892132c316a563dfe8ce.html"
     },
     {
       "source": "/kasir/pancajaya/staff/",
-      "destination": "/kasir-pancajaya-page-db9578c9378e017f01c5.html"
+      "destination": "/kasir-pancajaya-page-892132c316a563dfe8ce.html"
     },
     {
       "source": "/kasir/pancajaya/success.html",
-      "destination": "/kasir-pancajaya-page-db9578c9378e017f01c5.html"
+      "destination": "/kasir-pancajaya-page-892132c316a563dfe8ce.html"
     },
     {
       "source": "/kasir/pancajaya/success",
-      "destination": "/kasir-pancajaya-page-db9578c9378e017f01c5.html"
+      "destination": "/kasir-pancajaya-page-892132c316a563dfe8ce.html"
     },
     {
       "source": "/kasir/pancajaya/success/",
-      "destination": "/kasir-pancajaya-page-db9578c9378e017f01c5.html"
+      "destination": "/kasir-pancajaya-page-892132c316a563dfe8ce.html"
     },
     {
       "source": "/kasir/pancajaya/web-release.json",
-      "destination": "/kasir-pancajaya-web-release-a4c5bc12ad8699c679a1.json"
+      "destination": "/kasir-pancajaya-web-release-cc37ac0e424964d49f7e.json"
     },
     {
       "source": "/pitchdeck500southeastasia",
@@ -6028,6 +6166,26 @@
     {
       "source": "/kasir/pancajaya/_expo/static/js/web/index-ff74ed74a20053c8b00b7315b958a341.js",
       "destination": "/kasir-pancajaya-_expo-static-js-web-index-ff74ed74a20053c8b00b7315b958a341.js"
+    },
+    {
+      "source": "/kasir/pancajaya/offline-worker.js",
+      "destination": "/kasir-pancajaya-offline-worker.js"
+    },
+    {
+      "source": "/kasir/_expo/static/js/web/entry-4f3feb2f4365fc38b8049eda9a80df58.js",
+      "destination": "/kasir-_expo-static-js-web-entry-4f3feb2f4365fc38b8049eda9a80df58.js"
+    },
+    {
+      "source": "/kasir/_expo/static/js/web/offline-register-bab7c8fa565a355cf5553ea28c84ddb5.js",
+      "destination": "/kasir-_expo-static-js-web-offline-register-bab7c8fa565a355cf5553ea28c84ddb5.js"
+    },
+    {
+      "source": "/kasir/pancajaya/_expo/static/js/web/entry-49d3fdc42143ed3709858b68621c297e.js",
+      "destination": "/kasir-pancajaya-_expo-static-js-web-entry-49d3fdc42143ed3709858b68621c297e.js"
+    },
+    {
+      "source": "/kasir/pancajaya/_expo/static/js/web/offline-register-4f7e7a2c041b92d2abd5ee8966d01c6a.js",
+      "destination": "/kasir-pancajaya-_expo-static-js-web-offline-register-4f7e7a2c041b92d2abd5ee8966d01c6a.js"
     }
   ],
   "redirects": [

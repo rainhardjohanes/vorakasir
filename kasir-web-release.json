@@ -1,7 +1,7 @@
 {
   "app": "VORA POS",
   "version": "1.0.53",
-  "generatedAt": "2027-01-02T02:39:47.133Z",
+  "generatedAt": "2027-01-02T08:59:04.835Z",
   "basePath": "/kasir",
   "backend": "https://pjycdyrwdcjhxmdjzxto.supabase.co",
   "routes": [
@@ -24,8 +24,8 @@
   ],
   "javascript": [
     {
-      "path": "_expo/static/js/web/entry-0e1f736f4058f0d396fee75ad934b627.js",
-      "sha256": "0e1f736f4058f0d396fee75ad934b6273b2f48509b44fc06df2c71fa793c22db"
+      "path": "_expo/static/js/web/entry-9d2b36685f3566aca2510e88cdc51fc6.js",
+      "sha256": "9d2b36685f3566aca2510e88cdc51fc6b875a3d93ce4370c527ed92179b32c7e"
     },
     {
       "path": "_expo/static/js/web/index-99ac97d343619a66461930336d16e935.js",
@@ -37,12 +37,12 @@
     },
     {
       "path": "offline-worker.js",
-      "sha256": "a91837492739322573d066d66058c2ebd741b4773c603982e8db9683a791041c"
+      "sha256": "e1995e2e1c9ebdfe42b9b56417803e89414e10a0c8067da059772e22833a1e63"
     }
   ],
   "alignedNativeVersionCode": 54,
   "inventoryMode": "legacy",
   "enterpriseRecipesPublished": false,
-  "webFeatureRevision": "apex-offline-reconnect-2027-01-02",
-  "sourceManifestSHA256": "6d9e358e23eac8ea3024616a9ee70c573d157e0a2db9bf9498c30042bf1bac0f"
+  "webFeatureRevision": "xp58-adjustable-print-2027-01-02",
+  "sourceManifestSHA256": "3f4cff63806f73c6547bca05920ba0c140f242034090eae83fcacf8fc408ea40"
 }

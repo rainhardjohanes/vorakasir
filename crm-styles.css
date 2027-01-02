@@ -143,3 +143,20 @@ body.has-modal{overflow:hidden}
 /* Feedback must never prevent opening a different lead or saving a second time. */
 body:has(.lite-panel) .toasts{pointer-events:none}
 body:has(.lite-detail) .toasts{bottom:auto;top:12px}
+/* Lite is a separate source, scoped to the active CRM role. */
+.lite-entry{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:0 0 22px;padding:21px 24px;background:#f2faf7;border:1px solid #c9e4d9;border-radius:16px;color:var(--ink)}
+.lite-entry>div:first-child{flex:1 1 245px;min-width:0}
+.lite-entry h2{display:flex;align-items:center;gap:9px;margin:0;font-size:18px;letter-spacing:-.4px}
+.lite-entry h2 svg{color:var(--teal);width:21px;height:21px}
+.lite-entry p,.lite-summary,.lite-source p{color:#46665c;font-size:13px;line-height:1.55}
+.lite-entry p{margin:6px 0 0;max-width:48ch}
+.lite-summary{max-width:100%;overflow-wrap:anywhere}
+.lite-summary dl{display:flex;gap:18px;flex-wrap:wrap;margin:0 0 4px}
+.lite-summary dl div{display:flex;flex-direction:column-reverse}
+.lite-summary dt{font-size:12px}
+.lite-summary dd{font-size:23px;line-height:1.25;color:var(--green2);font-weight:750;margin:0;font-variant-numeric:tabular-nums}
+.lite-summary small,.lite-checked{font-size:12px;color:#516c62}
+.lite-source{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;flex-wrap:wrap;margin:0 0 16px;padding:12px 16px;background:#f2faf7;border:1px solid #c9e4d9;border-radius:12px}
+.lite-source p{margin:0;flex:1 1 400px}
+.lite-source strong{color:var(--green2)}
+@media(max-width:600px){.lite-entry{padding:16px;gap:15px}.lite-entry .button,.lite-summary{width:100%}.lite-summary dl{justify-content:space-between;gap:8px}.lite-summary dd{font-size:21px}}

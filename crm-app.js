@@ -64,6 +64,7 @@ const state = {
   leadFilters: {stage:'all',list:'all',outcome:'all',owner:''},
   liteFilters: {stage:'all',channel:'all',owner:''},
   litePending: null,
+  liteSummary: undefined,
   demo: freshDemo()
 };
 let auth,
@@ -103,6 +104,7 @@ function demoStore(operationId = undefined) {
   try { return demoRecovery(window.sessionStorage, state.userId, operationId); } catch { return null; }
 }
 function clearPrivate() {
+  state.liteSummary = undefined;
   state.epoch++;
   state.loadId++;
   api?.cancel();
@@ -227,7 +229,7 @@ function render() {
   if (!state.session) return;
   const member = state.session.member;
   const pages = allowedPages(state.session.permissions);
-  app.innerHTML = `<div class="app-shell ${state.menu ? 'menu-open' : ''}"><button class="mobile-overlay" aria-label="Tutup navigasi" data-action="menu-close"></button><aside class="sidebar"><div class="brand"><img src="/crm-assets-vora-logo-transparent.png" alt="VORA"><span>CRM</span></div><div class="nav-label">WORKSPACE</div><nav class="nav-list" aria-label="Navigasi CRM">${pages.filter(p => !['referrals', 'team', 'audit'].includes(p)).map(p => navButton(p)).join('')}</nav>${pages.some(p => ['referrals', 'team', 'audit'].includes(p)) ? `<div class="nav-label">PENGELOLAAN</div><nav class="nav-list" aria-label="Pengelolaan CRM">${pages.filter(p => ['referrals', 'team', 'audit'].includes(p)).map(p => navButton(p)).join('')}</nav>` : ''}<div class="sidebar-bottom"><div class="row"><div class="member-avatar">${esc(initials(member.email))}</div><div class="member-copy"><strong>${esc(member.email?.split('@')[0] || 'Tim VORA')}</strong><small>${esc(ROLES[member.role] || member.role)}</small></div><button class="logout-button" data-action="logout" aria-label="Keluar" title="Keluar">${icon('logout')}</button></div><p class="sidebar-note">Ruang kerja internal VORA.<br>Akses sesuai peran Anda. · Versi 26.12.28.2</p></div></aside><div class="workspace"><header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <strong>${nav[state.page][0]}</strong></div><div class="mobile-brand"><button class="icon-button mobile-menu" data-action="menu" aria-label="Buka navigasi" aria-expanded="${state.menu}">${icon('menu')}</button><img src="/crm-assets-vora-logo-transparent.png" alt="VORA"><small>CRM</small></div><div class="topbar-right"><span class="today">${esc(date(new Date()))}</span><span class="private-label">${icon('lock')} INTERNAL ONLY</span></div></header><main id="main" class="main-content" tabindex="-1">${pageHeading()}${state.error ? `<div class="error page-error" role="alert">${esc(state.error)} <button class="link-button" data-action="refresh">Coba lagi</button></div>` : ''}<div id="page-content" ${state.loading ? 'aria-busy="true"' : ''}>${state.loading && !state.data ? loading() : pageContent()}</div></main></div></div>`;
+  app.innerHTML = `<div class="app-shell ${state.menu ? 'menu-open' : ''}"><button class="mobile-overlay" aria-label="Tutup navigasi" data-action="menu-close"></button><aside class="sidebar"><div class="brand"><img src="/crm-assets-vora-logo-transparent.png" alt="VORA"><span>CRM</span></div><div class="nav-label">WORKSPACE</div><nav class="nav-list" aria-label="Navigasi CRM">${pages.filter(p => !['referrals', 'team', 'audit'].includes(p)).map(p => navButton(p)).join('')}</nav>${pages.some(p => ['referrals', 'team', 'audit'].includes(p)) ? `<div class="nav-label">PENGELOLAAN</div><nav class="nav-list" aria-label="Pengelolaan CRM">${pages.filter(p => ['referrals', 'team', 'audit'].includes(p)).map(p => navButton(p)).join('')}</nav>` : ''}<div class="sidebar-bottom"><div class="row"><div class="member-avatar">${esc(initials(member.email))}</div><div class="member-copy"><strong>${esc(member.email?.split('@')[0] || 'Tim VORA')}</strong><small>${esc(ROLES[member.role] || member.role)}</small></div><button class="logout-button" data-action="logout" aria-label="Keluar" title="Keluar">${icon('logout')}</button></div><p class="sidebar-note">Ruang kerja internal VORA.<br>Akses sesuai peran Anda. · Versi 27.01.02.1</p></div></aside><div class="workspace"><header class="topbar"><div class="breadcrumb">Workspace <span>/</span> <strong>${nav[state.page][0]}</strong></div><div class="mobile-brand"><button class="icon-button mobile-menu" data-action="menu" aria-label="Buka navigasi" aria-expanded="${state.menu}">${icon('menu')}</button><img src="/crm-assets-vora-logo-transparent.png" alt="VORA"><small>CRM</small></div><div class="topbar-right"><span class="today">${esc(date(new Date()))}</span><span class="private-label">${icon('lock')} INTERNAL ONLY</span></div></header><main id="main" class="main-content" tabindex="-1">${pageHeading()}${state.error ? `<div class="error page-error" role="alert">${esc(state.error)} <button class="link-button" data-action="refresh">Coba lagi</button></div>` : ''}<div id="page-content" ${state.loading ? 'aria-busy="true"' : ''}>${state.loading && !state.data ? loading() : pageContent()}</div></main></div></div>`;
 }
 function navButton(page) {
   return `<button class="nav-item ${state.page === page ? 'active' : ''}" data-action="nav" data-page="${page}" ${state.page === page ? 'aria-current="page"' : ''}>${icon(nav[page][1])}${nav[page][0]}</button>`;
@@ -291,6 +293,7 @@ async function loadPage({autoLite = false} = {}) {
     });
     if (JSON.stringify(state.session.permissions) !== JSON.stringify(session.permissions) || state.session.member?.role !== session.member?.role || state.session.telesales?.id !== session.telesales?.id || state.session.telesales?.active !== session.telesales?.active) {
       state.epoch++;
+      state.liteSummary = undefined;
       api.cancel();
       closeModal();
       state.data = null;
@@ -370,10 +373,12 @@ async function loadPage({autoLite = false} = {}) {
     if (epoch !== state.epoch || id !== state.loadId) return;
     if (autoLite) state.error = '';
     state.data = data;
+    if (page === 'lite') state.liteSummary = state.liteFilters.owner ? undefined : liteSnapshot(data);
   } catch (error) {
     if (epoch !== state.epoch || id !== state.loadId) return;
     if (denyAccess(error)) return;
     if (page === 'lite') {
+      state.liteSummary = undefined;
       if (state.modal?.type === 'lite') closeModal();
       state.data = null;
       state.error = 'Daftar izin belum dapat diperiksa. Perbarui sebelum menghubungi prospek.';
@@ -386,6 +391,7 @@ async function loadPage({autoLite = false} = {}) {
       litePoll = undefined;
       if (previous && state.data) refreshLiteResults(previous);
       else render();
+      if (!state.error && ['overview','users'].includes(page)) void updateLiteSummary();
       if (page === 'lite') {
         if (!previous && state.data) void refreshLitePending();
         queueLiteRefresh();
@@ -393,9 +399,57 @@ async function loadPage({autoLite = false} = {}) {
     }
   }
 }
+// Reuse the same permission-checked directory as Prospek Lite. Keep only
+// aggregate counts in memory, never put a name or contact into the overview.
+function liteSnapshot(reply) {
+  const {total, new:fresh, due} = reply?.stats || {};
+  const time = Date.parse(reply?.server_now);
+  if (![total, fresh, due].every(n=>Number.isSafeInteger(n) && n>=0) ||
+      fresh>total || due>total || !Number.isFinite(time)) return null;
+  return {total, fresh, due, time, fetched:Date.now()};
+}
+function liteCounters() {
+  const s = state.liteSummary;
+  if (!s) return '<span class="muted">Jumlah belum tersedia. Buka Prospek Lite untuk memeriksa kembali.</span>';
+  return `<dl>
+    <div><dt>Izin aktif</dt><dd>${usageCount(s.total)}</dd></div>
+    <div><dt>Baru</dt><dd>${usageCount(s.fresh)}</dd></div>
+    <div><dt>Jatuh tempo</dt><dd>${usageCount(s.due)}</dd></div>
+  </dl><small>Diperiksa ${esc(date(s.time,true))}</small>`;
+}
+function liteEntry() {
+  if (!can('read_leads') || !['overview','users'].includes(state.page)) return '';
+  const agent = state.session.member.role === 'telesales';
+  return `<section class="lite-entry" aria-labelledby="lite-title">
+    <div><h2 id="lite-title">${icon('chat')} Pengguna VORA Lite</h2>
+    <p>${agent ? 'Prospek dari aplikasi yang ditugaskan kepada Anda dan masih mengizinkan kontak.' :
+      'Pemilik usaha yang mengizinkan penawaran di aplikasi Lite. Daftar ini terpisah dari akun berlangganan.'}</p></div>
+    <div class="lite-summary" aria-live="polite">${state.liteSummary===undefined ? 'Memeriksa izin aktif…' : liteCounters()}</div>
+    <button type="button" class="button primary" data-action="lite-directory">Buka Prospek Lite ${icon('arrow')}</button>
+  </section>`;
+}
+async function updateLiteSummary() {
+  const {epoch,loadId,page} = state;
+  if (!['overview','users'].includes(page) || !can('read_leads') || !state.data ||
+      !app.querySelector('.lite-summary') || state.liteSummary?.fetched > Date.now()-60000) return;
+  let snapshot = null;
+  try {
+    // The list endpoint supplies aggregate counts even on its smallest page.
+    snapshot = liteSnapshot(await api.liteLeads({p_search:'',p_stage:'all',p_channel:'all',
+      p_owner_id:null,p_limit:1,p_offset:0}));
+  } catch { /* A failed secondary read must not block the paid directory. */ }
+  if (state.epoch!==epoch || state.loadId!==loadId || state.page!==page || !can('read_leads')) return;
+  state.liteSummary = snapshot;
+  const panel = app.querySelector('.lite-summary');
+  if (panel) panel.innerHTML = liteCounters();
+}
+function liteSyncText() {
+  return 'Terakhir diperiksa ' + date(state.data?.server_now, true);
+}
 function pageContent() {
   if (!state.data) return state.error ? empty('Data belum dapat dimuat', 'Gunakan tombol coba lagi untuk menghubungkan ulang.', 'refresh') : loading();
-  if (state.page === 'overview') return overview();
+  if (state.page === 'overview') return liteEntry() + overview();
+  if (state.page === 'users') return liteEntry() + directory();
   if (state.page === 'telesales') return prospects();
   if (state.page === 'lite') return liteProspects();
   if (state.page === 'referrals') return referrals();
@@ -542,6 +596,8 @@ function liteResults() {
 }
 
 function refreshLiteResults(previous) {
+  const stamp = app.querySelector('.lite-checked');
+  if (stamp) stamp.textContent = liteSyncText();
   // Leave the search form and the follow-up drawer in place, including
   // unsubmitted changes and keyboard focus. server_now changes on every call.
   const data = state.data;
@@ -577,6 +633,8 @@ function liteProspects() {
     ['follow_up','Tindak lanjut','calendar'],['due','Jatuh tempo','clock']];
   const hasFilters = state.search || f.owner || f.stage !== 'all' || f.channel !== 'all';
   return `
+    <div class="lite-source"><p><strong>Dari aplikasi VORA Lite.</strong> Setelah tersambung, aplikasi mengirim izin WhatsApp. Untuk email, konfirmasikan kode dari pengguna. Data transaksi tetap di perangkat.</p>
+      <span class="lite-checked">${esc(liteSyncText())}</span></div>
     <section class="lite-totals" aria-label="Ringkasan prospek">
       ${totals.map(([stage,label,glyph]) => `<button class="lite-metric ${stage}" data-action="lite-filter" data-stage="${stage}"
          aria-pressed="${f.stage === stage && !state.search && f.channel === 'all'}">
@@ -1543,6 +1601,7 @@ async function action(button) {
     return;
   }
   if (a === 'nav') return navigate(button.dataset.page);
+  if (a === 'lite-directory' && can('read_leads')) return navigate('lite');
   if (a?.startsWith('lite-') && can('read_leads') && state.page === 'lite') {
     if (a === 'lite-pending') return refreshLitePending();
     if (a === 'lite-view') return openLite(button.dataset.id);
@@ -1566,7 +1625,7 @@ async function action(button) {
   if(a==='claim-lead')return claimLead();
   if(a==='lead-reload'&&state.modal&&!state.modal.busy){const id=state.modal.id||state.modal.lead?.id;if(id)return openLead(id);closeModal();return loadPage();}
   if(a==='lead-quick-filter'&&can('read_leads')){state.search='';state.leadFilters={stage:'all',list:'all',outcome:'all',owner:''};if(button.dataset.stage)state.leadFilters.stage=button.dataset.stage;if(button.dataset.list)state.leadFilters.list=button.dataset.list;state.offset=0;return loadPage();}
-  if (a === 'refresh') return loadPage();
+  if (a === 'refresh') { state.liteSummary = undefined; return loadPage(); }
   if (a === 'previous' || a === 'next') {
     state.offset = Math.max(0, state.offset + (a === 'next' ? 25 : -25));
     return loadPage();

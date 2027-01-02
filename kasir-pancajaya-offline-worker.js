@@ -1,12 +1,12 @@
 // Generated with the public export. Cache writes occur only during installation,
 // after verifying exact release bytes. All session and business traffic stays online.
 const assets = {
-  "/kasir/pancajaya/+not-found.html": "71d1130e83ce105efd19fe2ce9a4dad2c499362184949ba60495751f3486147b",
+  "/kasir/pancajaya/+not-found.html": "d02d78045d7e5ce51a0ef8714bb3f4caf9e0a0012d1ff582b2cd09659067329d",
   "/kasir/pancajaya/_expo/.routes.json": "18234e6b8c5aee837883245f400d379f3f9686f1396b7d90d7ebcdad76c51d47",
-  "/kasir/pancajaya/_expo/static/js/web/entry-49d3fdc42143ed3709858b68621c297e.js": "49d3fdc42143ed3709858b68621c297e29d718fdbbdc851399d2e3f743d64bd9",
+  "/kasir/pancajaya/_expo/static/js/web/entry-38ceef21a97308f8b326abd879e7b5fa.js": "38ceef21a97308f8b326abd879e7b5fa7160955c5c4245711f644403c62fb3a5",
   "/kasir/pancajaya/_expo/static/js/web/index-ff74ed74a20053c8b00b7315b958a341.js": "f35e2d4e6f0845d8a3b6193dad9671c4a5e73150ce18a2b928a983bb3de3bef6",
   "/kasir/pancajaya/_expo/static/js/web/offline-register-4f7e7a2c041b92d2abd5ee8966d01c6a.js": "4f7e7a2c041b92d2abd5ee8966d01c6a4fb372cb86ccdba7488915f46b4fac55",
-  "/kasir/pancajaya/_sitemap.html": "71d1130e83ce105efd19fe2ce9a4dad2c499362184949ba60495751f3486147b",
+  "/kasir/pancajaya/_sitemap.html": "d02d78045d7e5ce51a0ef8714bb3f4caf9e0a0012d1ff582b2cd09659067329d",
   "/kasir/pancajaya/assets/assets/images/vora-logo-transparent.d7cd054dc9159f2788f123e1e310a242.png": "687f75ee87150f4b46dca28510e733fcb895f190f73de4f151691c2c669f996a",
   "/kasir/pancajaya/assets/node_modules/@expo-google-fonts/material-symbols/400Regular/MaterialSymbols_400Regular.2b81756ebf253c05d4eb3235002630b9.ttf": "53e4f7bd9f6ee6bbd8d428f2cb38a0e0036f1afa0d9731cf18eac75f6b59fca3",
   "/kasir/pancajaya/assets/node_modules/expo-router/assets/arrow_down.017bc6ba3fc25503e5eb5e53826d48a8.png": "6deca32b56b97fa1fa87facd6996b46cc45190a553400e7febdf1d2093099b57",
@@ -27,21 +27,21 @@ const assets = {
   "/kasir/pancajaya/assets/node_modules/expo-router/assets/react-navigation/elements/search-icon.286d67d3f74808a60a78d3ebf1a5fb57.png": "5d075e0c287c4f4441b5b5c8fc7ea5cd27c11bb617ecea09755955bcb1889083",
   "/kasir/pancajaya/assets/node_modules/expo-router/assets/sitemap.412dd9275b6b48ad28f5e3d81bb1f626.png": "acf691957a3bcce7d195856dce98a5cf14dce10bea28aa5c10b3550c078e23b5",
   "/kasir/pancajaya/assets/node_modules/expo-router/assets/unmatched.20e71bdf79e3a97bf55fd9e164041578.png": "efc79da3c4c97dfb1571bff6202958ab0529c5aa31e8392600578b3e359d1447",
-  "/kasir/pancajaya/attendance.html": "1ae87dc77afad336e82e42a074f46406cf0b4cef155aa7ea99fc9aad10167dcb",
-  "/kasir/pancajaya/expenses.html": "1ae87dc77afad336e82e42a074f46406cf0b4cef155aa7ea99fc9aad10167dcb",
+  "/kasir/pancajaya/attendance.html": "226fe781552728041e0358592bcee69320b57e85f132449c20e4ad1a40ad86f6",
+  "/kasir/pancajaya/expenses.html": "226fe781552728041e0358592bcee69320b57e85f132449c20e4ad1a40ad86f6",
   "/kasir/pancajaya/favicon.ico": "29249985e929c07492999b4576e37bc8cf8187d9ce40eb300ca0797d378a4dda",
-  "/kasir/pancajaya/guide.html": "1ae87dc77afad336e82e42a074f46406cf0b4cef155aa7ea99fc9aad10167dcb",
-  "/kasir/pancajaya/index.html": "1ae87dc77afad336e82e42a074f46406cf0b4cef155aa7ea99fc9aad10167dcb",
-  "/kasir/pancajaya/inventory.html": "1ae87dc77afad336e82e42a074f46406cf0b4cef155aa7ea99fc9aad10167dcb",
-  "/kasir/pancajaya/orders.html": "1ae87dc77afad336e82e42a074f46406cf0b4cef155aa7ea99fc9aad10167dcb",
-  "/kasir/pancajaya/payment.html": "1ae87dc77afad336e82e42a074f46406cf0b4cef155aa7ea99fc9aad10167dcb",
-  "/kasir/pancajaya/pos.html": "1ae87dc77afad336e82e42a074f46406cf0b4cef155aa7ea99fc9aad10167dcb",
-  "/kasir/pancajaya/reports.html": "1ae87dc77afad336e82e42a074f46406cf0b4cef155aa7ea99fc9aad10167dcb",
-  "/kasir/pancajaya/sales.html": "1ae87dc77afad336e82e42a074f46406cf0b4cef155aa7ea99fc9aad10167dcb",
-  "/kasir/pancajaya/settings.html": "1ae87dc77afad336e82e42a074f46406cf0b4cef155aa7ea99fc9aad10167dcb",
-  "/kasir/pancajaya/setup-outlet.html": "b9ce37d854561667af7744e3e08fa1b33b96f716f670aaa6e8e762d978f1d339",
-  "/kasir/pancajaya/staff.html": "892132c316a563dfe8ce33f13fa896b5491ac8e565b55189170f1d66dcefc8a1",
-  "/kasir/pancajaya/success.html": "892132c316a563dfe8ce33f13fa896b5491ac8e565b55189170f1d66dcefc8a1"
+  "/kasir/pancajaya/guide.html": "226fe781552728041e0358592bcee69320b57e85f132449c20e4ad1a40ad86f6",
+  "/kasir/pancajaya/index.html": "226fe781552728041e0358592bcee69320b57e85f132449c20e4ad1a40ad86f6",
+  "/kasir/pancajaya/inventory.html": "226fe781552728041e0358592bcee69320b57e85f132449c20e4ad1a40ad86f6",
+  "/kasir/pancajaya/orders.html": "226fe781552728041e0358592bcee69320b57e85f132449c20e4ad1a40ad86f6",
+  "/kasir/pancajaya/payment.html": "226fe781552728041e0358592bcee69320b57e85f132449c20e4ad1a40ad86f6",
+  "/kasir/pancajaya/pos.html": "226fe781552728041e0358592bcee69320b57e85f132449c20e4ad1a40ad86f6",
+  "/kasir/pancajaya/reports.html": "226fe781552728041e0358592bcee69320b57e85f132449c20e4ad1a40ad86f6",
+  "/kasir/pancajaya/sales.html": "226fe781552728041e0358592bcee69320b57e85f132449c20e4ad1a40ad86f6",
+  "/kasir/pancajaya/settings.html": "226fe781552728041e0358592bcee69320b57e85f132449c20e4ad1a40ad86f6",
+  "/kasir/pancajaya/setup-outlet.html": "7b6b22a698225376b74390a5e1620f6d0adfaacce6140ac83d3b4571e1671d0d",
+  "/kasir/pancajaya/staff.html": "6d20391e7989d4999e45a0d132438ddf9cf604fab831dacc3d965f289526d5cc",
+  "/kasir/pancajaya/success.html": "6d20391e7989d4999e45a0d132438ddf9cf604fab831dacc3d965f289526d5cc"
 };
 const routes = {
   "/kasir/pancajaya/+not-found.html": "/kasir/pancajaya/+not-found.html",
@@ -95,7 +95,7 @@ const routes = {
 };
 const base = "/kasir/pancajaya";
 const prefix = base === '/kasir' ? 'vora-public-kasir-shell:' : 'vora-public-panca-shell:';
-const cacheName = prefix + 'a6070f2e21cf1181b8af1e97284d05c3';
+const cacheName = prefix + '6cae96bc78ed85c4b5144d2af2e0191a';
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {

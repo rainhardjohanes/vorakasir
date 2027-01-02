@@ -1,0 +1,45 @@
+{
+  "app": "VORA POS",
+  "version": "1.0.47",
+  "generatedAt": "2027-01-02T10:12:58.385Z",
+  "basePath": "/kasir/pancajaya",
+  "backend": "https://pjycdyrwdcjhxmdjzxto.supabase.co",
+  "routes": [
+    "+not-found.html",
+    "_sitemap.html",
+    "attendance.html",
+    "expenses.html",
+    "guide.html",
+    "index.html",
+    "inventory.html",
+    "orders.html",
+    "payment.html",
+    "pos.html",
+    "reports.html",
+    "sales.html",
+    "settings.html",
+    "setup-outlet.html",
+    "staff.html",
+    "success.html"
+  ],
+  "javascript": [
+    {
+      "path": "_expo/static/js/web/entry-1210b64fb34bf14b181c2b9d1b53ed52.js",
+      "sha256": "1210b64fb34bf14b181c2b9d1b53ed520f4b72c4e896fe59d2d4ca5e70f6a284"
+    },
+    {
+      "path": "_expo/static/js/web/index-ff74ed74a20053c8b00b7315b958a341.js",
+      "sha256": "f35e2d4e6f0845d8a3b6193dad9671c4a5e73150ce18a2b928a983bb3de3bef6"
+    },
+    {
+      "path": "_expo/static/js/web/offline-register-4f7e7a2c041b92d2abd5ee8966d01c6a.js",
+      "sha256": "4f7e7a2c041b92d2abd5ee8966d01c6a4fb372cb86ccdba7488915f46b4fac55"
+    },
+    {
+      "path": "offline-worker.js",
+      "sha256": "1d997c5084784c8bc9f48ce64a462c8d7f6c2884c491960aa06b4c43bf33592c"
+    }
+  ],
+  "webFeatureRevision": "all-outlets-adjustable-print-2027-01-02",
+  "sourceManifestSHA256": "1f50de17b449e11d11471366e6cfb77a32eca765f7a27210b2f10c046a282640"
+}

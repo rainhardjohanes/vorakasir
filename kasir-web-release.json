@@ -1,7 +1,7 @@
 {
   "app": "VORA POS",
   "version": "1.0.53",
-  "generatedAt": "2027-01-02T08:59:04.835Z",
+  "generatedAt": "2027-01-02T10:12:58.385Z",
   "basePath": "/kasir",
   "backend": "https://pjycdyrwdcjhxmdjzxto.supabase.co",
   "routes": [
@@ -24,8 +24,8 @@
   ],
   "javascript": [
     {
-      "path": "_expo/static/js/web/entry-9d2b36685f3566aca2510e88cdc51fc6.js",
-      "sha256": "9d2b36685f3566aca2510e88cdc51fc6b875a3d93ce4370c527ed92179b32c7e"
+      "path": "_expo/static/js/web/entry-140be454dd704cd9d0a229234003270d.js",
+      "sha256": "140be454dd704cd9d0a229234003270d9b7ef50e7e6804cdc594a20d4ecc64f6"
     },
     {
       "path": "_expo/static/js/web/index-99ac97d343619a66461930336d16e935.js",
@@ -37,12 +37,12 @@
     },
     {
       "path": "offline-worker.js",
-      "sha256": "e1995e2e1c9ebdfe42b9b56417803e89414e10a0c8067da059772e22833a1e63"
+      "sha256": "b01abd39830d83678d84c4f1db5b3c9cd16fb04cd620d85e0147ec073ba28446"
     }
   ],
   "alignedNativeVersionCode": 54,
   "inventoryMode": "legacy",
   "enterpriseRecipesPublished": false,
-  "webFeatureRevision": "xp58-adjustable-print-2027-01-02",
-  "sourceManifestSHA256": "3f4cff63806f73c6547bca05920ba0c140f242034090eae83fcacf8fc408ea40"
+  "webFeatureRevision": "all-outlets-adjustable-print-2027-01-02",
+  "sourceManifestSHA256": "1f50de17b449e11d11471366e6cfb77a32eca765f7a27210b2f10c046a282640"
 }
